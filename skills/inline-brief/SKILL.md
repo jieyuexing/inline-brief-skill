@@ -8,7 +8,7 @@ description: "Build self-contained, interactive HTML briefs and visual option pi
 Turn complex systems, diagnostics, comparisons and multi-option user confirmations into compact interactive visuals. Write one short semantic `.src.html` using `<ib-*>` tags; a zero-dependency compiler expands it into one self-contained HTML file and statically enforces the offline/sandbox contract:
 
 - **In T3 Code** (default): compiles a theme-native inline page for `html_preview` and `html_render` (zero outer chrome, follows T3's live CSS variables).
-- **In Claude Code, Codex, Cursor, or any browser** (`--standalone`): compiles the same `.src.html` into a centered standalone HTML page with automatic `prefers-color-scheme` Light/Dark themes and a 1-click theme toggle.
+- **In Claude Code, Codex, Cursor, or any browser** (`--standalone`): compiles the same `.src.html` into a centered standalone HTML page with automatic `prefers-color-scheme` Light/Dark themes and a 1-click theme toggle. Add `--webmcp` with `--standalone` to register `<ib-picker>` read/write tools (`get_picker_state`, `propose_decision`, `set_picker_filter`) on W3C `document.modelContext` with a Human Priority Lock (zero external scripts, no demo UI).
 
 > Unofficial community skill built for T3 Code's `html_render` and standalone browser briefs. Not affiliated with or endorsed by T3 Tools Inc.
 
@@ -24,6 +24,7 @@ Turn complex systems, diagnostics, comparisons and multi-option user confirmatio
    # Standalone browser mode (Claude Code / Codex / Cursor / open directly in a browser)
    node <skill-dir>/scripts/compile.mjs <source.src.html> <output.html> --standalone
    # Optional initial theme override: --theme auto (default) | dark | light
+   # Optional W3C WebMCP picker tool registration (requires --standalone): --webmcp
    ```
    Fix every `ERROR` before previewing. Use `--check` to lint without writing. Never bypass the static contract checks.
 4. **Preview and deliver:**
@@ -43,7 +44,7 @@ Turn complex systems, diagnostics, comparisons and multi-option user confirmatio
 ## Files
 
 - `scripts/compile.mjs` - compiler and static linter (CLI `inline-brief`).
-- `kit/base.css`, `kit/standalone.css`, `kit/runtime.js` - inlined into compiled pages (`standalone.css` only with `--standalone`).
+- `kit/base.css`, `kit/standalone.css`, `kit/runtime.js`, `kit/webmcp.js` - inlined into compiled pages (`standalone.css` only with `--standalone`; `webmcp.js` only with `--standalone --webmcp`).
 - `references/` - component DSL, visual grammar, `html_render` contract.
 - `references/lessons.md` - traps that already broke pages, the compiler or packaging; read before adding a component or gate.
 - `examples/` (repository root) - compiled demo pages (architecture flow, repo audit, visual direction picker) with sources.

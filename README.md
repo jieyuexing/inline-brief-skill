@@ -4,7 +4,7 @@
 
 > Unofficial community skill for T3 Code's `html_render` and standalone browser briefs. Not affiliated with or endorsed by T3 Tools Inc.
 
-[中文说明](README.zh-CN.md) · [Skill](skills/inline-brief/SKILL.md) · [Component reference](skills/inline-brief/references/components.md) · [`html_render` contract](skills/inline-brief/references/t3-contract.md)
+[中文说明](README.zh-CN.md) · [**Live WebMCP Demo (5s)**](https://jieyuexing.github.io/inline-brief-skill/webmcp-demo.html) · [Skill](skills/inline-brief/SKILL.md) · [Component reference](skills/inline-brief/references/components.md) · [`html_render` contract](skills/inline-brief/references/t3-contract.md)
 
 ![A cursor works an <ib-picker> board inside a T3 Code thread: filters by group, shortlists one card and skips another, opens the zoom dialog and pages to the next option, types a short note, then copies the summary and gets the selected plain-text fallback](docs/images/picker-demo.webp)
 

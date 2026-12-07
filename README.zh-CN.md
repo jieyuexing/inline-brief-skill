@@ -5,7 +5,7 @@
 > Unofficial community skill for T3 Code's `html_render` and standalone browser briefs. Not affiliated with or endorsed by T3 Tools Inc.
 > （非官方社区 Skill，与 T3 Tools Inc. 无隶属或背书关系。）
 
-[English](README.md) · [Skill](skills/inline-brief/SKILL.md) · [组件参考](skills/inline-brief/references/components.md) · [`html_render` 合同](skills/inline-brief/references/t3-contract.md)
+[English](README.md) · [**WebMCP 5 秒在线演示**](https://jieyuexing.github.io/inline-brief-skill/webmcp-demo.html) · [Skill](skills/inline-brief/SKILL.md) · [组件参考](skills/inline-brief/references/components.md) · [`html_render` 合同](skills/inline-brief/references/t3-contract.md)
 
 ![光标在 T3 Code 线程里操作 <ib-picker> 选型板：按分组筛选、心仪一张卡并排除另一张、打开放大弹窗切到下一项、输入简短备注，最后复制汇总并弹出已全选的纯文本兜底框](docs/images/picker-demo.webp)
 
