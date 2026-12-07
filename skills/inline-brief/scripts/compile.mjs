@@ -14,7 +14,8 @@ const __dirname = dirname(fileURLToPath(import.meta.url));
 const KIT_DIR = resolve(__dirname, "../kit");
 
 // Single version source for every install path (copied skill directories ship without package.json).
-export const VERSION = "0.2.1";
+export const VERSION = "0.3.0";
+const VALID_THEMES = new Set(["auto", "dark", "light"]);
 
 const TONE_STROKE = {
   neutral: "var(--border)",
@@ -1649,6 +1650,8 @@ function mapToUnexpanded(index, edits, upto = edits.length) {
 
 export function compileSource(rawSrc, options = {}) {
   const src = encodeBracketsInAttrValues(rawSrc);
+  const standalone = Boolean(options.standalone);
+  const theme = options.theme ?? "auto";
   const ctx = {
     errors: [],
     warnings: [],
@@ -1662,6 +1665,9 @@ export function compileSource(rawSrc, options = {}) {
       interactive: 0,
     },
   };
+  if (!VALID_THEMES.has(theme)) {
+    ctx.errors.push(`invalid theme "${theme}" (expected auto, dark or light)`);
+  }
 
   let title = "Inline Brief";
   let lang = "en";
@@ -1812,24 +1818,42 @@ export function compileSource(rawSrc, options = {}) {
   delete ctx.inlinedImageBytes;
 
   const baseCss = readFileSync(resolve(KIT_DIR, "base.css"), "utf8");
+  const standaloneCss = standalone ? readFileSync(resolve(KIT_DIR, "standalone.css"), "utf8") : "";
   const runtimeJs = readFileSync(resolve(KIT_DIR, "runtime.js"), "utf8");
+  const htmlThemeAttr = standalone && theme !== "auto" && VALID_THEMES.has(theme) ? ` data-theme="${theme}"` : "";
+  const isZh = /^zh\b/i.test(lang);
+  const lightLabel = isZh ? "浅色" : "Light";
+  const darkLabel = isZh ? "深色" : "Dark";
+  const themeAria = isZh ? "切换深浅色主题" : "Toggle color theme";
+  const initThemeLabel = theme === "dark" ? lightLabel : theme === "light" ? darkLabel : isZh ? "主题" : "Theme";
+  const bodyHtml = standalone
+    ? `<main class="ib-standalone-shell">
+<header class="ib-standalone-bar">
+  <h1 class="ib-standalone-title">${escHtml(title)}</h1>
+  <button type="button" class="ib-btn ib-theme-toggle" data-act="theme" data-light-label="${lightLabel}" data-dark-label="${darkLabel}" aria-label="${themeAria}">${initThemeLabel}</button>
+</header>
+<div class="ib-stack">
+${inner.trim()}
+</div>
+</main>`
+    : `<div class="ib-stack">
+${inner.trim()}
+</div>`;
 
   const html = `<!DOCTYPE html>
-<html lang="${escHtml(lang)}">
+<html lang="${escHtml(lang)}"${htmlThemeAttr}>
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <meta name="generator" content="inline-brief ${escHtml(VERSION)}" />
 <title>${escHtml(title)}</title>
 <style>
-${baseCss.trim()}
+${standalone ? `${standaloneCss.trim()}\n\n` : ""}${baseCss.trim()}
 ${customStyles.map((c) => `\n/* Page-specific styles */\n${c.text.trim()}`).join("\n")}
 </style>
 </head>
 <body>
-<div class="ib-stack">
-${inner.trim()}
-</div>
+${bodyHtml}
 <script>
 ${runtimeJs.trim()}
 </script>
@@ -1843,18 +1867,48 @@ ${runtimeJs.trim()}
 
 function main() {
   const args = process.argv.slice(2);
+  const usage = "Usage: inline-brief <input.src.html> [output.html] [--check] [--standalone [--theme auto|dark|light]]";
   if (args.includes("--version")) {
     console.log(VERSION);
     process.exit(0);
   }
-  const checkOnly = args.includes("--check");
-  const positional = args.filter((a) => !a.startsWith("--"));
-  if (args.includes("--help") || !positional.length) {
-    const usage = "Usage: inline-brief <input.src.html> [output.html] [--check]";
-    if (args.includes("--help")) {
-      console.log(usage);
-      process.exit(0);
+  if (args.includes("--help")) {
+    console.log(usage);
+    process.exit(0);
+  }
+  let checkOnly = false;
+  let standalone = false;
+  let theme = "auto";
+  let themeExplicit = false;
+  const positional = [];
+  for (let i = 0; i < args.length; i++) {
+    const a = args[i];
+    if (a === "--check") {
+      checkOnly = true;
+    } else if (a === "--standalone") {
+      standalone = true;
+    } else if (a === "--theme" || a.startsWith("--theme=")) {
+      themeExplicit = true;
+      theme = a === "--theme" ? args[++i] : a.slice("--theme=".length);
+      if (!theme || !VALID_THEMES.has(theme)) {
+        console.error(`ERROR invalid --theme value ${JSON.stringify(theme ?? "")}; expected auto, dark or light.`);
+        console.error(usage);
+        process.exit(2);
+      }
+    } else if (a.startsWith("--")) {
+      console.error(`ERROR unknown option: ${a}`);
+      console.error(usage);
+      process.exit(2);
+    } else {
+      positional.push(a);
     }
+  }
+  if (themeExplicit && !standalone) {
+    console.error("ERROR --theme requires --standalone.");
+    console.error(usage);
+    process.exit(2);
+  }
+  if (!positional.length || positional.length > 2) {
     console.error(usage);
     process.exit(2);
   }
@@ -1870,7 +1924,7 @@ function main() {
     console.error(`ERROR cannot read ${inputPath}: ${err.code ?? err.message}`);
     process.exit(2);
   }
-  const res = compileSource(src, { baseDir: dirname(inputPath) });
+  const res = compileSource(src, { baseDir: dirname(inputPath), standalone, theme });
 
   for (const w of res.warnings) console.warn(`WARN  ${w}`);
   for (const e of res.errors) console.error(`ERROR ${e}`);

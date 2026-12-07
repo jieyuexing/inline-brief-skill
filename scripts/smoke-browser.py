@@ -45,13 +45,14 @@ def framed(html, appearance):
     return html[: i + 6] + style + html[i + 6 :] if i >= 0 else style + html
 
 
-def open_page(browser, path, width, height, appearance):
-    page = browser.new_page(viewport={"width": width, "height": height})
+def open_page(browser, path, width, height, appearance, standalone=False):
+    page = browser.new_page(viewport={"width": width, "height": height}, color_scheme=appearance)
     errors = []
     page.on("pageerror", lambda e: errors.append(f"pageerror: {e}"))
     page.on("console", lambda m: m.type == "error" and errors.append(f"console.error: {m.text}"))
     page.add_init_script(SANDBOX)
-    html = framed(path.read_text(encoding="utf-8"), appearance)
+    raw = path.read_text(encoding="utf-8")
+    html = raw if standalone else framed(raw, appearance)
     page.route(ORIGIN + "**", lambda route: route.fulfill(status=200, content_type="text/html; charset=utf-8", body=html))
     page.goto(ORIGIN + path.name, wait_until="load")
     return page, errors
@@ -171,10 +172,22 @@ def check_picker(page, check):
         page.mouse.move(1, 1)
 
 
-def run(browser, path, width, height, appearance, check):
-    print(f"[{path.name} {width}px {appearance}]", flush=True)
-    page, errors = open_page(browser, path, width, height, appearance)
-    check("theme variables applied", page.evaluate("getComputedStyle(document.documentElement).getPropertyValue('--card').trim()") == THEME[appearance]["--card"])
+def run(browser, path, width, height, appearance, check, standalone=False):
+    mode = "standalone" if standalone else "t3"
+    print(f"[{path.name} {width}px {appearance} {mode}]", flush=True)
+    page, errors = open_page(browser, path, width, height, appearance, standalone=standalone)
+    if standalone:
+        bg_before = page.evaluate("getComputedStyle(document.documentElement).backgroundColor")
+        card_before = page.evaluate("getComputedStyle(document.documentElement).getPropertyValue('--card').trim()")
+        check("standalone theme variables applied", bool(card_before) and bg_before != "rgba(0, 0, 0, 0)", f"bg={bg_before} --card={card_before}")
+        toggle = page.locator('[data-act="theme"]')
+        check("standalone theme toggle visible", toggle.count() == 1 and toggle.is_visible())
+        toggle.click()
+        bg_after = page.evaluate("getComputedStyle(document.documentElement).backgroundColor")
+        check("theme toggle flips page background", bg_after != bg_before, f"{bg_before} -> {bg_after}")
+        toggle.click()
+    else:
+        check("theme variables applied", page.evaluate("getComputedStyle(document.documentElement).getPropertyValue('--card').trim()") == THEME[appearance]["--card"])
     check_stepper(page, check)
     check_picker(page, check)
     check_hover(page, check)
@@ -188,6 +201,7 @@ def run(browser, path, width, height, appearance, check):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--examples", default=str(ROOT / "examples"), help="folder of compiled .html pages (sources *.src.html are skipped)")
+    ap.add_argument("--standalone", action="store_true", help="open compiled --standalone pages directly without injecting T3 theme CSS")
     args = ap.parse_args()
     pages = sorted(p for p in Path(args.examples).glob("*.html") if not p.name.endswith(".src.html"))
     if not pages:
@@ -197,7 +211,7 @@ def main():
         browser = p.chromium.launch(headless=True)
         for path in pages:
             for width, height, appearance in CONFIGS:
-                run(browser, path, width, height, appearance, check)
+                run(browser, path, width, height, appearance, check, standalone=args.standalone)
         browser.close()
     print(f"\n{len(check.failed)} failed: {', '.join(check.failed)}" if check.failed else f"\nall checks passed ({len(pages)} pages x {len(CONFIGS)} views)")
     sys.exit(1 if check.failed else 0)

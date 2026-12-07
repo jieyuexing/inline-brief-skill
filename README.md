@@ -1,8 +1,8 @@
 # inline-brief-skill
 
-**Turn evidence into interactive, theme-native visuals that render inline in a T3 Code thread.** An agent skill plus a zero-dependency compiler for T3 Code's native `html_render` pipeline: write ~60 lines of semantic `<ib-*>` tags, get one self-contained HTML page with KPI strips, trend charts, auto-routed flow diagrams, swimlanes, a step-through player, and interactive visual option pickers (`<ib-picker>`), already linted against the sandbox rules that otherwise break inline previews.
+**Turn evidence into interactive HTML briefs & visual option pickers — theme-native inside T3 Code (`html_render`), or `--standalone` with built-in Dark/Light themes for Claude Code, Codex, Cursor, and any browser.** Write ~60 lines of semantic `<ib-*>` tags, get one zero-dependency, offline-safe HTML page with KPI strips, trend charts, auto-routed flow diagrams, swimlanes, a step-through player, and interactive visual option pickers (`<ib-picker>`), already linted against sandbox and offline contract rules.
 
-> Unofficial community skill built for T3 Code's `html_render`. Not affiliated with or endorsed by T3 Tools Inc.
+> Unofficial community skill for T3 Code's `html_render` and standalone browser briefs. Not affiliated with or endorsed by T3 Tools Inc.
 
 [中文说明](README.zh-CN.md) · [Skill](skills/inline-brief/SKILL.md) · [Component reference](skills/inline-brief/references/components.md) · [`html_render` contract](skills/inline-brief/references/t3-contract.md)
 
@@ -18,8 +18,9 @@ Paste this into a T3 Code thread (or any agent session with shell access):
 Install the inline-brief skill from https://github.com/jieyuexing/inline-brief-skill:
 clone it, copy skills/inline-brief into this project's skill directory
 (.claude/skills/ for Claude Code, .agents/skills/ for Codex and Antigravity),
-read skills/inline-brief/SKILL.md, then use it to explain <your topic> with a
-visual brief rendered through html_render.
+read skills/inline-brief/SKILL.md, then use it to explain <your topic> with an
+interactive HTML brief (default mode for T3 Code html_render, or --standalone
+to open directly in a browser).
 ```
 
 ## Why
@@ -28,7 +29,7 @@ Raw HTML and SVG written by an LLM for an inline preview tends to fail in the sa
 
 - **Semantic DSL.** The agent writes nodes, edges, points and bars with real data. Styles, SVG routing and interaction code are generated.
 - **Static contract gates.** Six classes of `html_render` violations fail the build with a line number (see [below](#static-gates)).
-- **Native theming.** Output uses only T3 CSS variables (`--card`, `--border`, `--chart-1`, `--info`, ...), so it follows Dark, Light and custom themes.
+- **Two targets, one source.** Default mode emits theme-native HTML using T3 CSS variables (`--card`, `--border`, `--chart-1`, `--info`, ...), so it follows T3 Dark, Light and custom themes live. Add `--standalone` (with optional `--theme auto|dark|light`) to emit a centered browser page with automatic `prefers-color-scheme` Dark/Light palettes and a 1-click theme toggle for Claude Code, Codex, Cursor, or offline sharing.
 - **Zero dependencies.** One Node >= 20 ES module, no install step, no network access, zero external URLs or embeds in the output (`data:` and `#id` allowed).
 
 ![inline-brief-skill: 55-line semantic DSL compiled into an interactive, theme-native T3 Code visual](docs/images/hero-pipeline.png)
@@ -141,8 +142,12 @@ It also warns about edge labels wider than their gap, overlapping trend marks, a
 ## Use and verify locally
 
 ```bash
-# compile (writes examples/cache-read-path.html next to the source by default)
+# compile for T3 Code html_render (writes examples/cache-read-path.html by default)
 node skills/inline-brief/scripts/compile.mjs examples/cache-read-path.src.html
+
+# compile a standalone browser page (auto Dark/Light + built-in theme toggle)
+node skills/inline-brief/scripts/compile.mjs examples/cache-read-path.src.html cache-standalone.html --standalone
+node skills/inline-brief/scripts/compile.mjs examples/cache-read-path.src.html cache-dark.html --standalone --theme dark
 
 # lint only, no output file
 node skills/inline-brief/scripts/compile.mjs examples/cache-read-path.src.html --check
@@ -151,8 +156,9 @@ node skills/inline-brief/scripts/compile.mjs examples/cache-read-path.src.html -
 node --test test/*.test.mjs
 
 # optional browser checks (Python Playwright + Chromium; Pillow for the clips)
-python3 scripts/smoke-browser.py    # clicks every control at 728 dark/light and 390 dark
-python3 scripts/record-demos.py     # re-records docs/images/*-demo.webp
+python3 scripts/smoke-browser.py                 # T3-framed 728 dark/light and 390 dark
+python3 scripts/smoke-browser.py --standalone --examples /path/to/standalone-dir
+python3 scripts/record-demos.py                  # re-records docs/images/*-demo.webp
 ```
 
 In T3 Code the agent then runs `html_preview` three times (dark 728px, light 728px, dark 390px), checks that `consoleMessages` is empty, and calls `html_render` with the compiled file. See [`SKILL.md`](skills/inline-brief/SKILL.md).

@@ -57,3 +57,11 @@ Before calling `html_render`, inspect `html_preview` output for:
 2. `light` at `728px`: readable muted text and SVG strokes, no washed-out badges.
 3. `dark` at `390px`: no horizontal clipping, KPI strip collapses to 2 columns, swimlanes stack. SVG figures scale down with the card width, so keep node and tick labels short.
 4. `consoleMessages` is `[]`.
+
+## Standalone browser mode (`--standalone`)
+
+When compiling outside T3 Code (for Claude Code, Codex, Cursor, or sharing a single offline HTML file opened directly in a browser), pass `--standalone` (with optional `--theme auto|dark|light`, default `auto`):
+
+- All six static gates still apply to the `.src.html` source (zero external URLs, zero `vh`/`dvh`, zero hardcoded author colors).
+- The compiler prepends `kit/standalone.css` before `kit/base.css`, providing built-in Light and Dark `:root` palettes (`prefers-color-scheme: dark` + `data-theme="dark"|"light"`), a centered `780px` page shell, and a top-right theme toggle button.
+- Never pass `--standalone` when targeting T3 Code's `html_render`: T3 injects its own `:root` theme stylesheet at the top of `<head>`, so default mode stays free of fallback palette overrides and outer page chrome.

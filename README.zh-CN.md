@@ -1,8 +1,8 @@
 # inline-brief-skill
 
-**把证据变成能在 T3 Code 对话里原生内联渲染、自动跟随主题的交互式图文与可视化选型页。** 这是一个面向 T3 Code `html_render` 管线的 Agent Skill，附带零依赖编译器：只需写约 60 行语义化 `<ib-*>` 标签，就能得到一个自包含 HTML，包含 KPI 条、折线趋势图、自动布线流程图、泳道对比、分步播放器，以及可直接点选并一键复制结果的可视化确认面板（`<ib-picker>`），并且已通过沙箱合同静态校验。
+**把证据变成离线可用的交互式图文与可视化选型 HTML——默认原生内联适配 T3 Code（`html_render`），加 `--standalone` 即可带内置深浅色主题在 Claude Code、Codex、Cursor 或任意浏览器直接打开。** 零依赖编译器：只需写约 60 行语义化 `<ib-*>` 标签，就能得到一个自包含 HTML，包含 KPI 条、折线趋势图、自动布线流程图、泳道对比、分步播放器，以及可直接点选并一键复制结果的可视化确认面板（`<ib-picker>`），并且已通过沙箱与离线合同静态校验。
 
-> Unofficial community skill built for T3 Code's `html_render`. Not affiliated with or endorsed by T3 Tools Inc.
+> Unofficial community skill for T3 Code's `html_render` and standalone browser briefs. Not affiliated with or endorsed by T3 Tools Inc.
 > （非官方社区 Skill，与 T3 Tools Inc. 无隶属或背书关系。）
 
 [English](README.md) · [Skill](skills/inline-brief/SKILL.md) · [组件参考](skills/inline-brief/references/components.md) · [`html_render` 合同](skills/inline-brief/references/t3-contract.md)
@@ -20,7 +20,7 @@
 克隆仓库，把 skills/inline-brief 复制到当前项目的 skill 目录
 （Claude Code 用 .claude/skills/，Codex 与 Antigravity 用 .agents/skills/），
 读完 skills/inline-brief/SKILL.md 后，用它为「<你的主题>」生成一张
-通过 html_render 渲染的图文讲解。
+交互式图文简报（T3 Code 用默认模式走 html_render，其他 Agent 加 --standalone 供浏览器直开）。
 ```
 
 ## 为什么需要它
@@ -29,7 +29,7 @@
 
 - **语义 DSL**：Agent 只写节点、连线、数据点、柱条与真实数据，样式、SVG 布线与交互脚本由编译器生成。
 - **静态合同门禁**：六类 `html_render` 违规会带行号直接编译失败（见 [静态门禁](#静态门禁)）。
-- **原生主题**：产物只使用 T3 的 CSS 变量（`--card`、`--border`、`--chart-1`、`--info` 等），亮色、暗色与自定义主题自动同步。
+- **一份源码，两种产物**：默认模式只用 T3 的 CSS 变量（`--card`、`--border`、`--chart-1`、`--info` 等），自动跟随 T3 亮色、暗色与自定义主题；加 `--standalone`（可选 `--theme auto|dark|light`）自动带入响应式居中外壳、`prefers-color-scheme` 深浅色变量和右上角一键切换按钮，适合 Claude Code / Codex / Cursor 或离线分享。
 - **零依赖**：单个 Node >= 20 ES 模块，无需安装，无需联网，产物不含任何外链或外部嵌入（仅放行 `data:` 与页内 `#id`）。
 
 ![inline-brief-skill：约 55 行语义化 DSL 编译为 T3 Code 原生主题交互图文](docs/images/hero-pipeline.png)
@@ -132,8 +132,12 @@ mkdir -p .agents/skills && cp -R inline-brief-skill/skills/inline-brief .agents/
 ## 本地使用与验证
 
 ```bash
-# 编译（默认在源文件旁写出 .html）
+# 编译为 T3 Code html_render 内联页（默认在源文件旁写出 .html）
 node skills/inline-brief/scripts/compile.mjs examples/cache-read-path.src.html
+
+# 编译为独立浏览器页面（自动跟随系统深浅色，带右上角主题切换）
+node skills/inline-brief/scripts/compile.mjs examples/cache-read-path.src.html cache-standalone.html --standalone
+node skills/inline-brief/scripts/compile.mjs examples/cache-read-path.src.html cache-dark.html --standalone --theme dark
 
 # 只校验，不写文件
 node skills/inline-brief/scripts/compile.mjs examples/cache-read-path.src.html --check
@@ -142,8 +146,9 @@ node skills/inline-brief/scripts/compile.mjs examples/cache-read-path.src.html -
 node --test test/*.test.mjs
 
 # 可选的浏览器检查（需 Python Playwright + Chromium；录动图另需 Pillow）
-python3 scripts/smoke-browser.py    # 在暗色/亮色 728px 与暗色 390px 下点遍所有控件
-python3 scripts/record-demos.py     # 重录 docs/images/*-demo.webp
+python3 scripts/smoke-browser.py                 # T3 主题框架下暗色/亮色 728px 与暗色 390px
+python3 scripts/smoke-browser.py --standalone --examples /path/to/standalone-dir
+python3 scripts/record-demos.py                  # 重录 docs/images/*-demo.webp
 ```
 
 在 T3 Code 中，Agent 随后用 `html_preview` 做三态预览（暗色 728px、亮色 728px、暗色 390px），确认 `consoleMessages` 为空，再用编译产物调用 `html_render`。详见 [`SKILL.md`](skills/inline-brief/SKILL.md)。

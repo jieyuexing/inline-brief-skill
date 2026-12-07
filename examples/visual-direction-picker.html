@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<meta name="generator" content="inline-brief 0.2.1" />
+<meta name="generator" content="inline-brief 0.3.0" />
 <title>Visual direction picker: shortlist a character &amp; UI base</title>
 <style>
 * { box-sizing: border-box; }
@@ -1360,7 +1360,7 @@ details.ib-fold pre {
   });
 
   document.addEventListener("click", (e) => {
-    if (e.target && e.target.closest && e.target.closest(".ib-stepper-btns, .ib-pick-actions, .ib-pick-filters, .ib-pick-bar-btns, .ib-pick-note-wrap, .ib-pick-zoom, .ib-pick-preview, .ib-pick-dialog, .ib-pick-fallback")) return;
+    if (e.target && e.target.closest && e.target.closest(".ib-stepper-btns, .ib-pick-actions, .ib-pick-filters, .ib-pick-bar-btns, .ib-pick-note-wrap, .ib-pick-zoom, .ib-pick-preview, .ib-pick-dialog, .ib-pick-fallback, .ib-theme-toggle")) return;
     const el = e.target && e.target.closest ? e.target.closest("[data-focus]") : null;
     if (!el) return;
     const keys = parseKeys(el.getAttribute("data-focus"));
@@ -1803,6 +1803,30 @@ details.ib-fold pre {
     }
 
     renderSummary();
+  });
+
+  // Standalone theme toggle (only present when compiled with --standalone)
+  document.querySelectorAll('[data-act="theme"]').forEach((btn) => {
+    const htmlEl = document.documentElement;
+    if (!htmlEl) return;
+    const lightLabel = btn.dataset.lightLabel || "Light";
+    const darkLabel = btn.dataset.darkLabel || "Dark";
+    const currentTheme = () => {
+      const explicit = htmlEl.getAttribute("data-theme");
+      if (explicit === "dark" || explicit === "light") return explicit;
+      return typeof matchMedia === "function" && matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+    };
+    const sync = () => {
+      const cur = currentTheme();
+      btn.textContent = cur === "dark" ? lightLabel : darkLabel;
+      btn.setAttribute("aria-pressed", cur === "dark" ? "true" : "false");
+    };
+    btn.addEventListener("click", () => {
+      const next = currentTheme() === "dark" ? "light" : "dark";
+      htmlEl.setAttribute("data-theme", next);
+      sync();
+    });
+    sync();
   });
 })();
 </script>

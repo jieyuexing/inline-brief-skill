@@ -1,0 +1,171 @@
+/* Standalone browser theme & shell (emitted only with --standalone).
+   Zero external URLs, zero viewport-height units, honors prefers-color-scheme and data-theme. */
+:root {
+  color-scheme: light;
+  --background: #f8f9fa;
+  --foreground: #18181b;
+  --muted: #f4f4f5;
+  --muted-foreground: #52525b;
+  --card: #ffffff;
+  --card-foreground: #18181b;
+  --popover: #ffffff;
+  --popover-foreground: #18181b;
+  --secondary: #f4f4f5;
+  --secondary-foreground: #18181b;
+  --border: #e4e4e7;
+  --input: #d4d4d8;
+  --ring: #2563eb;
+  --primary: #2563eb;
+  --primary-foreground: #ffffff;
+  --accent: #2563eb;
+  --accent-foreground: #ffffff;
+  --accent-surface: #eff6ff;
+  --accent-surface-foreground: #1e3a8a;
+  --destructive: #dc2626;
+  --destructive-foreground: #991b1b;
+  --destructive-surface: #fef2f2;
+  --warning: #d97706;
+  --warning-foreground: #92400e;
+  --warning-surface: #fffbeb;
+  --success: #059669;
+  --success-foreground: #065f46;
+  --info: #2563eb;
+  --info-foreground: #1d4ed8;
+  --code-background: #f4f4f5;
+  --code-foreground: #18181b;
+  --chart-1: #2563eb;
+  --chart-2: #0d9488;
+  --chart-3: #d97706;
+  --chart-4: #7c3aed;
+  --chart-5: #e11d48;
+  --chart-6: #65a30d;
+  --radius: 10px;
+  --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+  --font-mono: ui-monospace, "SF Mono", "SFMono-Regular", Menlo, Consolas, monospace;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --background: #0b0c0f;
+    --foreground: #f4f4f5;
+    --muted: #14161b;
+    --muted-foreground: #a1a1aa;
+    --card: #13151a;
+    --card-foreground: #f4f4f5;
+    --popover: #13151a;
+    --popover-foreground: #f4f4f5;
+    --secondary: #1b1e25;
+    --secondary-foreground: #f4f4f5;
+    --border: #272a33;
+    --input: #323642;
+    --ring: #60a5fa;
+    --primary: #3b82f6;
+    --primary-foreground: #ffffff;
+    --accent: #3b82f6;
+    --accent-foreground: #ffffff;
+    --accent-surface: #172033;
+    --accent-surface-foreground: #dbeafe;
+    --destructive: #f87171;
+    --destructive-foreground: #fecaca;
+    --destructive-surface: #2c1517;
+    --warning: #fbbf24;
+    --warning-foreground: #fde68a;
+    --warning-surface: #2b210d;
+    --success: #34d399;
+    --success-foreground: #a7f3d0;
+    --info: #60a5fa;
+    --info-foreground: #bfdbfe;
+    --code-background: #1b1e25;
+    --code-foreground: #f4f4f5;
+    --chart-1: #60a5fa;
+    --chart-2: #2dd4bf;
+    --chart-3: #fbbf24;
+    --chart-4: #c084fc;
+    --chart-5: #fb7185;
+    --chart-6: #a3e635;
+  }
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --background: #0b0c0f;
+  --foreground: #f4f4f5;
+  --muted: #14161b;
+  --muted-foreground: #a1a1aa;
+  --card: #13151a;
+  --card-foreground: #f4f4f5;
+  --popover: #13151a;
+  --popover-foreground: #f4f4f5;
+  --secondary: #1b1e25;
+  --secondary-foreground: #f4f4f5;
+  --border: #272a33;
+  --input: #323642;
+  --ring: #60a5fa;
+  --primary: #3b82f6;
+  --primary-foreground: #ffffff;
+  --accent: #3b82f6;
+  --accent-foreground: #ffffff;
+  --accent-surface: #172033;
+  --accent-surface-foreground: #dbeafe;
+  --destructive: #f87171;
+  --destructive-foreground: #fecaca;
+  --destructive-surface: #2c1517;
+  --warning: #fbbf24;
+  --warning-foreground: #fde68a;
+  --warning-surface: #2b210d;
+  --success: #34d399;
+  --success-foreground: #a7f3d0;
+  --info: #60a5fa;
+  --info-foreground: #bfdbfe;
+  --code-background: #1b1e25;
+  --code-foreground: #f4f4f5;
+  --chart-1: #60a5fa;
+  --chart-2: #2dd4bf;
+  --chart-3: #fbbf24;
+  --chart-4: #c084fc;
+  --chart-5: #fb7185;
+  --chart-6: #a3e635;
+}
+
+html, body {
+  background: var(--background);
+  color: var(--foreground);
+}
+
+.ib-standalone-shell {
+  max-width: 780px;
+  margin: 0 auto;
+  padding: 20px 16px 40px;
+}
+
+.ib-standalone-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--border);
+}
+
+.ib-standalone-title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.35;
+  color: var(--foreground);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.ib-theme-toggle {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+@media (max-width: 560px) {
+  .ib-standalone-shell {
+    padding: 12px 10px 28px;
+  }
+}

@@ -1194,3 +1194,75 @@ test("raw < and > inside quoted attribute values stay data", () => {
   assert.ok(res.html.includes('<div class="ib-kpi-label">p95 &lt;style&gt; a &gt; b</div>'));
   assert.ok(res.html.includes('<div class="ib-kpi-val">&lt;/ib-kpis&gt;</div>'));
 });
+
+test("standalone mode: emits dark/light palette, shell and toggle while still enforcing source gates", async () => {
+  const src = `<ib-page title="Standalone Brief" lang="en">
+  <ib-kpis><ib-kpi label="Latency" value="12 ms" tone="ok"></ib-kpi></ib-kpis>
+</ib-page>`;
+  const autoRes = compileSource(src, { standalone: true });
+  assert.deepEqual(autoRes.errors, []);
+  assert.match(autoRes.html, /<html lang="en">/);
+  assert.match(autoRes.html, /prefers-color-scheme: dark/);
+  assert.match(autoRes.html, /class="ib-standalone-shell"/);
+  assert.match(autoRes.html, /data-act="theme"/);
+
+  const darkRes = compileSource(src, { standalone: true, theme: "dark" });
+  assert.deepEqual(darkRes.errors, []);
+  assert.match(darkRes.html, /<html lang="en" data-theme="dark">/);
+
+  const zhRes = compileSource(`<ib-page title="独立简报" lang="zh-CN"><p>ok</p></ib-page>`, { standalone: true, theme: "light" });
+  assert.deepEqual(zhRes.errors, []);
+  assert.match(zhRes.html, /<html lang="zh-CN" data-theme="light">/);
+  assert.match(zhRes.html, /data-light-label="浅色"/);
+  assert.match(zhRes.html, /data-dark-label="深色"/);
+
+  // Author violations are still rejected in standalone mode
+  const bad = compileSource(`<ib-page title="Bad"><style>.x { color: #ff0000; height: 100vh; }</style><img src="https://example.com/a.png"/></ib-page>`, { standalone: true });
+  assert.ok(bad.errors.some((e) => e.includes('hardcoded color "#ff0000"')));
+  assert.ok(bad.errors.some((e) => e.includes('viewport height unit "100vh"')));
+  assert.ok(bad.errors.some((e) => e.includes("<img src>") && e.includes("forbidden")));
+
+  // Invalid theme option fails cleanly
+  const badTheme = compileSource(src, { standalone: true, theme: "sepia" });
+  assert.ok(badTheme.errors.some((e) => e.includes('invalid theme "sepia"')));
+
+  // Runtime theme toggle switches data-theme and button label
+  const { loadPage } = await import("./support.mjs");
+  const dom = loadPage(darkRes.html, vm);
+  const toggle = dom.doc.querySelector('[data-act="theme"]');
+  assert.ok(toggle);
+  assert.equal(dom.doc.documentElement.getAttribute("data-theme"), "dark");
+  assert.equal(toggle.textContent, "Light");
+  await dom.click(toggle);
+  assert.equal(dom.doc.documentElement.getAttribute("data-theme"), "light");
+  assert.equal(toggle.textContent, "Dark");
+  await dom.click(toggle);
+  assert.equal(dom.doc.documentElement.getAttribute("data-theme"), "dark");
+  assert.equal(toggle.textContent, "Light");
+});
+
+test("CLI: --standalone and --theme flags compile cleanly and reject invalid flag combinations", () => {
+  const dir = tmpDir();
+  const src = join(dir, "s.src.html");
+  const out = join(dir, "s-standalone.html");
+  writeFileSync(src, trend('title="T" caption="c"', GOOD_POINTS));
+
+  const ok = spawnSync(process.execPath, [CLI, src, out, "--standalone", "--theme=dark"], { encoding: "utf8" });
+  assert.equal(ok.status, 0, ok.stderr);
+  const html = readFileSync(out, "utf8");
+  assert.match(html, /<html lang="en" data-theme="dark">/);
+  assert.match(html, /class="ib-standalone-shell"/);
+
+  // --theme without --standalone exits 2
+  const noStandalone = spawnSync(process.execPath, [CLI, src, "--theme", "dark"], { encoding: "utf8" });
+  assert.equal(noStandalone.status, 2);
+  assert.match(noStandalone.stderr, /--theme requires --standalone/);
+
+  // invalid --theme exits 2
+  const badTheme = spawnSync(process.execPath, [CLI, src, "--standalone", "--theme", "neon"], { encoding: "utf8" });
+  assert.equal(badTheme.status, 2);
+
+  // unknown flag exits 2
+  const unknown = spawnSync(process.execPath, [CLI, src, "--bogus"], { encoding: "utf8" });
+  assert.equal(unknown.status, 2);
+});

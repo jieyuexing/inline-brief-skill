@@ -1,13 +1,16 @@
 ---
 name: inline-brief
-description: Build theme-native, interactive HTML briefs and visual option pickers (KPI strips, trend charts, flow diagrams, swimlane comparisons, steppers, filterable visual selection cards with copyable summary) for T3 Code's native inline html_render pipeline. Use when explaining architectures, repo or metric audits, execution flows, before/after comparisons, OR when asking the user to visually shortlist, compare, or confirm design/asset/architecture options directly on screen instead of typing 1/2/3/4 in chat. Do not use for simple one-paragraph answers. Unofficial community skill, not affiliated with T3 Tools Inc.
+description: "Build self-contained, interactive HTML briefs and visual option pickers (KPI strips, trend charts, flow diagrams, swimlane comparisons, steppers, filterable visual selection cards with copyable summary). Compiles theme-native inline pages for T3 Code's html_render by default, or --standalone pages with built-in Dark/Light themes for Claude Code, Codex, Cursor, and any browser. Use when explaining architectures, repo or metric audits, execution flows, before/after comparisons, OR when asking the user to visually shortlist, compare, or confirm options on screen. Do not use for simple one-paragraph answers. Unofficial community skill, not affiliated with T3 Tools Inc."
 ---
 
 # Inline Brief
 
-Turn complex systems, diagnostics, comparisons and multi-option user confirmations into compact interactive visuals that render inline in a T3 Code thread through `html_preview` and `html_render`. You write a short semantic `.src.html` using `<ib-*>` tags; a zero-dependency compiler expands it into one self-contained, theme-native HTML file and statically enforces the `html_render` contract.
+Turn complex systems, diagnostics, comparisons and multi-option user confirmations into compact interactive visuals. Write one short semantic `.src.html` using `<ib-*>` tags; a zero-dependency compiler expands it into one self-contained HTML file and statically enforces the offline/sandbox contract:
 
-> Unofficial community skill built for T3 Code's `html_render`. Not affiliated with or endorsed by T3 Tools Inc.
+- **In T3 Code** (default): compiles a theme-native inline page for `html_preview` and `html_render` (zero outer chrome, follows T3's live CSS variables).
+- **In Claude Code, Codex, Cursor, or any browser** (`--standalone`): compiles the same `.src.html` into a centered standalone HTML page with automatic `prefers-color-scheme` Light/Dark themes and a 1-click theme toggle.
+
+> Unofficial community skill built for T3 Code's `html_render` and standalone browser briefs. Not affiliated with or endorsed by T3 Tools Inc.
 
 ## Core workflow
 
@@ -15,17 +18,18 @@ Turn complex systems, diagnostics, comparisons and multi-option user confirmatio
 2. **Author a compact `.src.html`** with the `<ib-*>` components in `references/components.md`, choosing the pattern from `references/visual-grammar.md`. Keep custom CSS minimal and bound to theme variables (`references/t3-contract.md`).
 3. **Compile and lint** (Node >= 20, no install step):
    ```bash
+   # T3 Code inline mode (default — for html_preview / html_render)
    node <skill-dir>/scripts/compile.mjs <source.src.html> <output.html>
+
+   # Standalone browser mode (Claude Code / Codex / Cursor / open directly in a browser)
+   node <skill-dir>/scripts/compile.mjs <source.src.html> <output.html> --standalone
+   # Optional initial theme override: --theme auto (default) | dark | light
    ```
    Fix every `ERROR` before previewing. Use `--check` to lint without writing. Never bypass the static contract checks.
-4. **Three-state visual QA with `html_preview`:**
-   - desktop dark (`appearance: "dark"`, `width: 728`)
-   - desktop light (`appearance: "light"`, `width: 728`)
-   - mobile (`appearance: "dark"`, `width: 390`)
-
-   Read the returned PNGs. Require an empty `consoleMessages`, no clipped or overlapping text, readable contrast in both themes and clean stacking on mobile.
-5. **Render inline with `html_render`** using the compiled `output.html` path and the `contentHeight` reported by the desktop preview.
-6. **Keep the text reply complementary.** Do not repeat numbers or labels already in the visual; use the text for the verdict, reasoning boundaries and file or command citations.
+4. **Preview and deliver:**
+   - **When `html_preview` / `html_render` are available (T3 Code):** run three-state QA with `html_preview` — desktop dark (`appearance: "dark"`, `width: 728`), desktop light (`appearance: "light"`, `width: 728`), and mobile (`appearance: "dark"`, `width: 390`). Read the returned PNGs, require empty `consoleMessages`, no clipped/overlapping text, and clean contrast, then call `html_render` with the compiled `output.html` path and desktop `contentHeight`.
+   - **Outside T3 Code (Claude Code, Codex, Cursor, CLI):** compile with `--standalone` and return the clickable file path to `<output.html>` so the user can open it directly in any browser (offline, with built-in Dark/Light toggle).
+5. **Keep the text reply complementary.** Do not repeat numbers or labels already in the visual; use the text for the verdict, reasoning boundaries and file or command citations.
 
 ## Design rules
 
@@ -39,7 +43,7 @@ Turn complex systems, diagnostics, comparisons and multi-option user confirmatio
 ## Files
 
 - `scripts/compile.mjs` - compiler and static linter (CLI `inline-brief`).
-- `kit/base.css`, `kit/runtime.js` - inlined into every compiled page.
+- `kit/base.css`, `kit/standalone.css`, `kit/runtime.js` - inlined into compiled pages (`standalone.css` only with `--standalone`).
 - `references/` - component DSL, visual grammar, `html_render` contract.
 - `references/lessons.md` - traps that already broke pages, the compiler or packaging; read before adding a component or gate.
 - `examples/` (repository root) - compiled demo pages (architecture flow, repo audit, visual direction picker) with sources.

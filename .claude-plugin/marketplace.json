@@ -2,14 +2,14 @@
   "name": "inline-brief-skill",
   "owner": { "name": "jieyuexing", "url": "https://github.com/jieyuexing" },
   "metadata": {
-    "description": "Inline visual briefs for T3 Code's html_render. Unofficial community skill."
+    "description": "Interactive HTML briefs and visual pickers for T3 Code html_render and standalone browsers (Claude Code / Codex / Cursor). Unofficial community skill."
   },
   "plugins": [
     {
       "name": "inline-brief-skill",
       "source": "./",
-      "description": "Turn evidence into interactive, theme-native inline visuals for T3 Code's html_render. Zero dependencies. Unofficial community skill.",
-      "version": "0.2.1",
+      "description": "Turn evidence into interactive HTML briefs and visual pickers — theme-native for T3 Code's html_render, or --standalone for Claude Code, Codex, Cursor, and any browser. Zero dependencies. Unofficial community skill.",
+      "version": "0.3.0",
       "repository": "https://github.com/jieyuexing/inline-brief-skill",
       "license": "MIT",
       "keywords": ["skill", "t3-code", "html-render", "visualization"]

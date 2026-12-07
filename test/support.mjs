@@ -407,6 +407,7 @@ export function loadPage(html, vm) {
   const root = new Element("html", [], doc);
   buildInto(root, tokenize(html), doc);
   const body = root.querySelector("body");
+  doc.documentElement = root.querySelector("html") || root;
   doc.body = body;
   doc.querySelectorAll = (sel) => root.querySelectorAll(sel);
   doc.querySelector = (sel) => root.querySelector(sel);

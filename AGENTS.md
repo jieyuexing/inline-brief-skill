@@ -2,7 +2,7 @@
 
 Guidance for coding agents that install or use this repository. Humans: see [README.md](README.md).
 
-`inline-brief` is an agent skill with a zero-dependency Node compiler. It turns a short `<ib-*>` source file into one self-contained HTML page for T3 Code's inline `html_preview` / `html_render` tools. Unofficial community skill; not affiliated with or endorsed by T3 Tools Inc.
+`inline-brief` is an agent skill with a zero-dependency Node compiler. It turns a short `<ib-*>` source file into one self-contained HTML page — theme-native for T3 Code's inline `html_preview` / `html_render` tools by default, or a `--standalone` browser page with built-in Dark/Light themes for Claude Code, Codex, Cursor, and any browser. Unofficial community skill; not affiliated with or endorsed by T3 Tools Inc.
 
 ## Install
 
@@ -18,9 +18,8 @@ Guidance for coding agents that install or use this repository. Humans: see [REA
 
 1. Collect real evidence with read-only commands first. Never invent metrics.
 2. Write `<name>.src.html` using only the tags in `skills/inline-brief/references/components.md`.
-3. Compile: `node <skill-dir>/scripts/compile.mjs <name>.src.html <name>.html` (add `--check` to lint only). Exit code 1 means contract errors (printed with line numbers); fix them, never suppress them.
-4. Preview with `html_preview` in dark 728, light 728 and dark 390; require empty `consoleMessages`.
-5. Call `html_render` with the compiled file and the desktop `contentHeight`.
+3. Compile: `node <skill-dir>/scripts/compile.mjs <name>.src.html <name>.html` (add `--check` to lint only; add `--standalone` plus optional `--theme auto|dark|light` when opening outside T3 Code in a browser). Exit code 1 means contract errors (printed with line numbers); fix them, never suppress them.
+4. In T3 Code: preview with `html_preview` in dark 728, light 728 and dark 390 (require empty `consoleMessages`), then call `html_render` with the compiled file and desktop `contentHeight`. Outside T3 Code: pass `--standalone` and return the compiled HTML path.
 
 ## Hard rules for generated pages
 
@@ -31,7 +30,7 @@ Guidance for coding agents that install or use this repository. Humans: see [REA
 ## Repository layout
 
 ```
-skills/inline-brief/   SKILL.md, references/ (incl. lessons.md), kit/ (base.css, runtime.js), scripts/compile.mjs
+skills/inline-brief/   SKILL.md, references/ (incl. lessons.md), kit/ (base.css, standalone.css, runtime.js), scripts/compile.mjs
 examples/              three demo sources (flow, audit, visual picker) and their compiled pages
 test/                  node:test suites (no dependencies): compiler, generative, skill/manifest checks
 scripts/               repository tooling only: browser smoke test, README clip recorder, T3 theme snapshot
