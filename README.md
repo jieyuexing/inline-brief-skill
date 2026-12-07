@@ -149,6 +149,12 @@ node skills/inline-brief/scripts/compile.mjs examples/cache-read-path.src.html
 node skills/inline-brief/scripts/compile.mjs examples/cache-read-path.src.html cache-standalone.html --standalone
 node skills/inline-brief/scripts/compile.mjs examples/cache-read-path.src.html cache-dark.html --standalone --theme dark
 
+# register <ib-picker> tools on W3C document.modelContext (with Human Priority Lock; no demo UI or external scripts)
+node skills/inline-brief/scripts/compile.mjs docs/webmcp-demo.src.html picker-webmcp.html --standalone --webmcp
+
+# build the 5-second public interactive demo (adds demo-only shim + Agent Console to docs/webmcp-demo.html)
+npm run build:webmcp-demo
+
 # lint only, no output file
 node skills/inline-brief/scripts/compile.mjs examples/cache-read-path.src.html --check
 
@@ -158,6 +164,7 @@ node --test test/*.test.mjs
 # optional browser checks (Python Playwright + Chromium; Pillow for the clips)
 python3 scripts/smoke-browser.py                 # T3-framed 728 dark/light and 390 dark
 python3 scripts/smoke-browser.py --standalone --examples /path/to/standalone-dir
+python3 scripts/smoke-webmcp.py                  # pure --webmcp host test + docs/webmcp-demo.html E2E
 python3 scripts/record-demos.py                  # re-records docs/images/*-demo.webp
 ```
 

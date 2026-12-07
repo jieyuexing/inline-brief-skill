@@ -1652,6 +1652,7 @@ export function compileSource(rawSrc, options = {}) {
   const src = encodeBracketsInAttrValues(rawSrc);
   const standalone = Boolean(options.standalone);
   const theme = options.theme ?? "auto";
+  const webmcp = Boolean(options.webmcp);
   const ctx = {
     errors: [],
     warnings: [],
@@ -1667,6 +1668,9 @@ export function compileSource(rawSrc, options = {}) {
   };
   if (!VALID_THEMES.has(theme)) {
     ctx.errors.push(`invalid theme "${theme}" (expected auto, dark or light)`);
+  }
+  if (webmcp && !standalone) {
+    ctx.errors.push("--webmcp requires standalone mode");
   }
 
   let title = "Inline Brief";
@@ -1820,6 +1824,7 @@ export function compileSource(rawSrc, options = {}) {
   const baseCss = readFileSync(resolve(KIT_DIR, "base.css"), "utf8");
   const standaloneCss = standalone ? readFileSync(resolve(KIT_DIR, "standalone.css"), "utf8") : "";
   const runtimeJs = readFileSync(resolve(KIT_DIR, "runtime.js"), "utf8");
+  const webmcpJs = webmcp ? readFileSync(resolve(KIT_DIR, "webmcp.js"), "utf8") : "";
   const htmlThemeAttr = standalone && theme !== "auto" && VALID_THEMES.has(theme) ? ` data-theme="${theme}"` : "";
   const isZh = /^zh\b/i.test(lang);
   const lightLabel = isZh ? "浅色" : "Light";
@@ -1855,7 +1860,7 @@ ${customStyles.map((c) => `\n/* Page-specific styles */\n${c.text.trim()}`).join
 <body>
 ${bodyHtml}
 <script>
-${runtimeJs.trim()}
+${runtimeJs.trim()}${webmcp ? `\n${webmcpJs.trim()}` : ""}
 </script>
 </body>
 </html>
@@ -1867,7 +1872,7 @@ ${runtimeJs.trim()}
 
 function main() {
   const args = process.argv.slice(2);
-  const usage = "Usage: inline-brief <input.src.html> [output.html] [--check] [--standalone [--theme auto|dark|light]]";
+  const usage = "Usage: inline-brief <input.src.html> [output.html] [--check] [--standalone [--theme auto|dark|light] [--webmcp]]";
   if (args.includes("--version")) {
     console.log(VERSION);
     process.exit(0);
@@ -1880,6 +1885,7 @@ function main() {
   let standalone = false;
   let theme = "auto";
   let themeExplicit = false;
+  let webmcp = false;
   const positional = [];
   for (let i = 0; i < args.length; i++) {
     const a = args[i];
@@ -1887,6 +1893,8 @@ function main() {
       checkOnly = true;
     } else if (a === "--standalone") {
       standalone = true;
+    } else if (a === "--webmcp") {
+      webmcp = true;
     } else if (a === "--theme" || a.startsWith("--theme=")) {
       themeExplicit = true;
       theme = a === "--theme" ? args[++i] : a.slice("--theme=".length);
@@ -1908,6 +1916,11 @@ function main() {
     console.error(usage);
     process.exit(2);
   }
+  if (webmcp && !standalone) {
+    console.error("ERROR --webmcp requires --standalone.");
+    console.error(usage);
+    process.exit(2);
+  }
   if (!positional.length || positional.length > 2) {
     console.error(usage);
     process.exit(2);
@@ -1924,7 +1937,7 @@ function main() {
     console.error(`ERROR cannot read ${inputPath}: ${err.code ?? err.message}`);
     process.exit(2);
   }
-  const res = compileSource(src, { baseDir: dirname(inputPath), standalone, theme });
+  const res = compileSource(src, { baseDir: dirname(inputPath), standalone, theme, webmcp });
 
   for (const w of res.warnings) console.warn(`WARN  ${w}`);
   for (const e of res.errors) console.error(`ERROR ${e}`);

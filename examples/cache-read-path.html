@@ -1436,6 +1436,9 @@ for i in $(seq 200); do curl -s -o /dev/null -w "%{time_total}\n" localhost:8080
     const dialog = root.querySelector(".ib-pick-dialog");
     const state = new Map();
     const notes = new Map();
+    const humanTouched = new Set();
+    const agentProposed = new Set();
+    let activeFilter = "__all__";
 
     const emptyText = root.dataset.emptyText || "Click cards above to mark your choices.";
     const likePrefix = root.dataset.likePrefix || "Shortlist: ";
@@ -1486,12 +1489,32 @@ for i in $(seq 200); do curl -s -o /dev/null -w "%{time_total}\n" localhost:8080
       return parts.join(groupSep);
     }
 
+    function isHumanLocked(id) {
+      if (!humanTouched.has(id)) return false;
+      return state.has(id) || Boolean((notes.get(id) || "").trim());
+    }
+
+    function cardAuthor(id) {
+      if (isHumanLocked(id)) return "human";
+      if (agentProposed.has(id) && (state.has(id) || Boolean((notes.get(id) || "").trim()))) return "agent";
+      return "none";
+    }
+
     function syncCardDom(card) {
       const id = card.dataset.optId || "";
       const st = state.get(id) || null;
+      const author = cardAuthor(id);
       card.classList.toggle("is-liked", st === "like");
       card.classList.toggle("is-skipped", st === "skip");
       card.classList.toggle("is-selected", st === "select");
+      card.classList.toggle("is-human-locked", author === "human");
+      card.classList.toggle("is-agent-proposed", author === "agent");
+      if (author === "none") {
+        if (typeof card.removeAttribute === "function") card.removeAttribute("data-ib-author");
+        else if (typeof card.setAttribute === "function") card.setAttribute("data-ib-author", "");
+      } else if (typeof card.setAttribute === "function") {
+        card.setAttribute("data-ib-author", author);
+      }
       card.querySelectorAll("[data-pick-act]").forEach((btn) => {
         btn.setAttribute("aria-pressed", btn.dataset.pickAct === st ? "true" : "false");
       });
@@ -1502,32 +1525,186 @@ for i in $(seq 200); do curl -s -o /dev/null -w "%{time_total}\n" localhost:8080
       }
     }
 
+    function emitPickerEvent(type, detail) {
+      if (typeof CustomEvent !== "function" || typeof root.dispatchEvent !== "function") return;
+      try {
+        root.dispatchEvent(new CustomEvent(type, { bubbles: true, detail }));
+      } catch {
+        // Ignore in minimal test DOMs without full EventTarget
+      }
+    }
+
     function applyAction(card, act) {
       const id = card.dataset.optId || "";
       const prev = state.get(id) || null;
       if (mode === "single") {
         state.clear();
-        if (prev !== act) state.set(id, act);
+        agentProposed.clear();
+        if (prev !== act) {
+          state.set(id, act);
+          humanTouched.add(id);
+        } else if (!(notes.get(id) || "").trim()) {
+          humanTouched.delete(id);
+        }
         cards.forEach(syncCardDom);
       } else {
         const next = prev === act ? null : act;
-        if (next) state.set(id, next);
-        else state.delete(id);
+        agentProposed.delete(id);
+        if (next) {
+          state.set(id, next);
+          humanTouched.add(id);
+        } else {
+          state.delete(id);
+          if (!(notes.get(id) || "").trim()) humanTouched.delete(id);
+        }
         syncCardDom(card);
       }
       renderSummary();
       if (dialogState.activeCard) syncDialogControls();
+      emitPickerEvent("ib:picker-change", { source: "human", optionId: id, state: state.get(id) || null });
     }
 
     function setNote(card, text) {
       const id = card.dataset.optId || "";
-      if (text && text.trim()) notes.set(id, text);
-      else notes.delete(id);
+      agentProposed.delete(id);
+      if (text && text.trim()) {
+        notes.set(id, text);
+        humanTouched.add(id);
+      } else {
+        notes.delete(id);
+        if (!state.has(id)) humanTouched.delete(id);
+      }
       syncCardDom(card);
       renderSummary();
       if (dialogState.activeCard === card && dialogState.noteEl && dialogState.noteEl.value !== text) {
         dialogState.noteEl.value = text;
       }
+      emitPickerEvent("ib:picker-change", { source: "human", optionId: id, note: notes.get(id) || "" });
+    }
+
+    function setFilter(group) {
+      const grp = group || "__all__";
+      const match = pills.find((p) => (p.dataset.pickFilter || "__all__") === grp);
+      if (pills.length && !match) {
+        return { ok: false, error: "unknown_group", group: grp, available: pills.map((p) => p.dataset.pickFilter || "__all__") };
+      }
+      activeFilter = grp;
+      pills.forEach((p) => {
+        const on = (p.dataset.pickFilter || "__all__") === grp;
+        p.classList.toggle("is-active", on);
+        p.setAttribute("aria-pressed", on ? "true" : "false");
+      });
+      cards.forEach((c) => {
+        c.hidden = grp !== "__all__" && (c.dataset.optGroup || "") !== grp;
+      });
+      emitPickerEvent("ib:picker-change", { source: "filter", group: grp });
+      return { ok: true, activeFilter: grp, visibleCount: cards.filter((c) => !c.hidden).length };
+    }
+
+    function getStateSnapshot() {
+      return {
+        mode,
+        activeFilter,
+        summary: formatSummary(),
+        options: cards.map((c) => {
+          const id = c.dataset.optId || "";
+          return {
+            id,
+            title: c.dataset.optTitle || "",
+            group: c.dataset.optGroup || "",
+            decision: state.get(id) || null,
+            note: (notes.get(id) || "").trim(),
+            author: cardAuthor(id),
+            humanLocked: isHumanLocked(id),
+            visible: !c.hidden,
+          };
+        }),
+      };
+    }
+
+    function proposeFromAgent(args) {
+      const id = String((args && args.optionId) || "").trim();
+      const card = cards.find((c) => (c.dataset.optId || "") === id);
+      if (!card) {
+        return { ok: false, blocked: false, error: "unknown_option", optionId: id, availableIds: cards.map((c) => c.dataset.optId || "") };
+      }
+      const allowed = mode === "triage" ? ["like", "skip", "clear"] : ["select", "clear"];
+      const hasDecision = args && args.decision !== undefined && args.decision !== null && args.decision !== "";
+      const decision = hasDecision ? String(args.decision) : undefined;
+      if (decision !== undefined && !allowed.includes(decision)) {
+        return { ok: false, blocked: false, error: "invalid_decision", optionId: id, decision, allowed };
+      }
+      const hasNote = args && typeof args.note === "string";
+      if (decision === undefined && !hasNote) {
+        return { ok: false, blocked: false, error: "empty_proposal", optionId: id };
+      }
+      if (isHumanLocked(id)) {
+        card.classList.add("is-lock-hit");
+        if (typeof setTimeout === "function") setTimeout(() => card.classList.remove("is-lock-hit"), 900);
+        const detail = {
+          ok: false,
+          blocked: true,
+          reason: "human_locked",
+          optionId: id,
+          humanDecision: state.get(id) || null,
+          humanNote: (notes.get(id) || "").trim(),
+          message: `Option ${id} was modified by the human and is locked against agent overwrite.`,
+        };
+        emitPickerEvent("ib:webmcp-blocked", detail);
+        return detail;
+      }
+      if (mode === "single" && decision === "select") {
+        const lockedOther = cards
+          .map((c) => c.dataset.optId || "")
+          .find((oid) => oid !== id && state.get(oid) === "select" && isHumanLocked(oid));
+        if (lockedOther) {
+          const otherCard = cards.find((c) => (c.dataset.optId || "") === lockedOther);
+          if (otherCard) {
+            otherCard.classList.add("is-lock-hit");
+            if (typeof setTimeout === "function") setTimeout(() => otherCard.classList.remove("is-lock-hit"), 900);
+          }
+          const detail = {
+            ok: false,
+            blocked: true,
+            reason: "human_locked",
+            optionId: id,
+            lockedOptionId: lockedOther,
+            humanDecision: state.get(lockedOther) || null,
+            humanNote: (notes.get(lockedOther) || "").trim(),
+            message: `Cannot select ${id} in single mode because human already locked ${lockedOther}.`,
+          };
+          emitPickerEvent("ib:webmcp-blocked", detail);
+          return detail;
+        }
+        state.clear();
+        agentProposed.clear();
+      }
+      if (decision === "clear") {
+        state.delete(id);
+      } else if (decision !== undefined) {
+        state.set(id, decision);
+      }
+      if (hasNote) {
+        if (args.note.trim()) notes.set(id, args.note.trim());
+        else notes.delete(id);
+      }
+      if (state.has(id) || Boolean((notes.get(id) || "").trim())) agentProposed.add(id);
+      else agentProposed.delete(id);
+      if (mode === "single") cards.forEach(syncCardDom);
+      else syncCardDom(card);
+      renderSummary();
+      if (dialogState.activeCard) syncDialogControls();
+      const result = {
+        ok: true,
+        blocked: false,
+        optionId: id,
+        decision: state.get(id) || null,
+        note: (notes.get(id) || "").trim(),
+        author: cardAuthor(id),
+        summary: formatSummary(),
+      };
+      emitPickerEvent("ib:webmcp-applied", result);
+      return result;
     }
 
     function renderSummary() {
@@ -1677,15 +1854,7 @@ for i in $(seq 200); do curl -s -o /dev/null -w "%{time_total}\n" localhost:8080
 
     pills.forEach((pill) => {
       pill.addEventListener("click", () => {
-        const grp = pill.dataset.pickFilter || "__all__";
-        pills.forEach((p) => {
-          const on = p === pill;
-          p.classList.toggle("is-active", on);
-          p.setAttribute("aria-pressed", on ? "true" : "false");
-        });
-        cards.forEach((c) => {
-          c.hidden = grp !== "__all__" && (c.dataset.optGroup || "") !== grp;
-        });
+        setFilter(pill.dataset.pickFilter || "__all__");
       });
     });
 
@@ -1706,9 +1875,12 @@ for i in $(seq 200); do curl -s -o /dev/null -w "%{time_total}\n" localhost:8080
       clearBtn.addEventListener("click", () => {
         state.clear();
         notes.clear();
+        humanTouched.clear();
+        agentProposed.clear();
         cards.forEach(syncCardDom);
         if (dialogState.activeCard) syncDialogControls();
         renderSummary();
+        emitPickerEvent("ib:picker-change", { source: "human", cleared: true });
       });
     }
 
@@ -1767,6 +1939,14 @@ for i in $(seq 200); do curl -s -o /dev/null -w "%{time_total}\n" localhost:8080
         flashLabel(copyFallbackLabel);
       });
     }
+
+    root.__ibPicker = {
+      mode,
+      getState: getStateSnapshot,
+      propose: proposeFromAgent,
+      setFilter,
+      isHumanLocked,
+    };
 
     renderSummary();
   });

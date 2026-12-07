@@ -139,6 +139,12 @@ node skills/inline-brief/scripts/compile.mjs examples/cache-read-path.src.html
 node skills/inline-brief/scripts/compile.mjs examples/cache-read-path.src.html cache-standalone.html --standalone
 node skills/inline-brief/scripts/compile.mjs examples/cache-read-path.src.html cache-dark.html --standalone --theme dark
 
+# 按 W3C document.modelContext 注册 <ib-picker> 读写工具（含人类优先锁；不含演示面板或外链）
+node skills/inline-brief/scripts/compile.mjs docs/webmcp-demo.src.html picker-webmcp.html --standalone --webmcp
+
+# 构建 5 秒交互演示页（仅在 docs/webmcp-demo.html 外壳附加同签名本地 shim 与右侧模拟 Agent 工具台）
+npm run build:webmcp-demo
+
 # 只校验，不写文件
 node skills/inline-brief/scripts/compile.mjs examples/cache-read-path.src.html --check
 
@@ -148,6 +154,7 @@ node --test test/*.test.mjs
 # 可选的浏览器检查（需 Python Playwright + Chromium；录动图另需 Pillow）
 python3 scripts/smoke-browser.py                 # T3 主题框架下暗色/亮色 728px 与暗色 390px
 python3 scripts/smoke-browser.py --standalone --examples /path/to/standalone-dir
+python3 scripts/smoke-webmcp.py                  # 纯 --webmcp 宿主测试 + docs/webmcp-demo.html 端到端走查
 python3 scripts/record-demos.py                  # 重录 docs/images/*-demo.webp
 ```
 

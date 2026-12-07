@@ -164,6 +164,17 @@ html, body {
   white-space: nowrap;
 }
 
+/* Subtle author state cues for standalone / WebMCP picker cards */
+.ib-opt.is-agent-proposed {
+  border-style: dashed;
+  border-color: var(--info);
+}
+
+.ib-opt.is-lock-hit {
+  outline: 2px solid var(--warning);
+  outline-offset: 2px;
+}
+
 @media (max-width: 560px) {
   .ib-standalone-shell {
     padding: 12px 10px 28px;

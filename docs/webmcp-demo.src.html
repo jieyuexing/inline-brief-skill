@@ -1,0 +1,40 @@
+<ib-page title="WebMCP Shared Workbench: Human Priority Lock Demo" lang="en">
+
+  <ib-kpis>
+    <ib-kpi label="Protocol" value="W3C WebMCP" sub="document.modelContext" tone="info"></ib-kpi>
+    <ib-kpi label="Registered tools" value="3" sub="get_picker_state · propose_decision · set_picker_filter" tone="ok"></ib-kpi>
+    <ib-kpi label="Write rule" value="Human-First" sub="Human choices lock against agent overwrite" tone="warn"></ib-kpi>
+    <ib-kpi label="Dependencies" value="0" sub="Single self-contained HTML file" tone="ok"></ib-kpi>
+  </ib-kpis>
+
+  <ib-picker title="Triage release candidates together with a WebMCP agent" note="1) Click Shortlist / Skip or add a note on any card (locks it for you). 2) Use the WebMCP Agent Console on the right to read state, propose on untouched cards, and test the Human Priority Lock." mode="triage" cols="2" caption="Dashed blue border = Agent proposal (overwritable by human). Solid border = Human-locked decision (agent writes blocked with reason: human_locked). All options are illustrative.">
+    <ib-option id="A" title="Edge Cache Stale-While-Revalidate" group="Performance" badge="Low Risk" tone="ok" sub="Serve stale responses up to 60s while refreshing in background">
+      <ul>
+        <li><b>Impact:</b> Cuts p95 latency by ~45% with zero schema changes.</li>
+        <li><b>Trade-off:</b> Clients can see 60s-old metadata after writes.</li>
+      </ul>
+    </ib-option>
+
+    <ib-option id="B" title="Drop Legacy Sync Polling" group="Performance" badge="Breaking" tone="warn" sub="Replace 5s polling loop with Server-Sent Events">
+      <ul>
+        <li><b>Impact:</b> Removes 80% idle request load on API workers.</li>
+        <li><b>Trade-off:</b> Corporate proxies without SSE buffering config need fallback.</li>
+      </ul>
+    </ib-option>
+
+    <ib-option id="C" title="Strict Schema Migration Gate" group="Reliability" badge="Guardrail" tone="info" sub="Fail CI when backward-incompatible wire fields are removed">
+      <ul>
+        <li><b>Impact:</b> Prevents rolling-deploy deserialization crashes.</li>
+        <li><b>Trade-off:</b> Adds ~12s to pull request checks.</li>
+      </ul>
+    </ib-option>
+
+    <ib-option id="D" title="Auto-Merge Dependabot Majors" group="Reliability" badge="High Risk" tone="danger" sub="Automatically merge major dependency bumps if unit tests pass">
+      <ul>
+        <li><b>Impact:</b> Reduces weekly maintenance triage time.</li>
+        <li><b>Trade-off:</b> Silent behavioral regressions not covered by unit tests.</li>
+      </ul>
+    </ib-option>
+  </ib-picker>
+
+</ib-page>

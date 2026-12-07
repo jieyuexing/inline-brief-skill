@@ -19,7 +19,8 @@
   ],
   "scripts": {
     "test": "node --test test/*.test.mjs",
-    "build:examples": "node skills/inline-brief/scripts/compile.mjs examples/cache-read-path.src.html examples/cache-read-path.html && node skills/inline-brief/scripts/compile.mjs examples/repo-health-audit.src.html examples/repo-health-audit.html && node skills/inline-brief/scripts/compile.mjs examples/visual-direction-picker.src.html examples/visual-direction-picker.html"
+    "build:examples": "node skills/inline-brief/scripts/compile.mjs examples/cache-read-path.src.html examples/cache-read-path.html && node skills/inline-brief/scripts/compile.mjs examples/repo-health-audit.src.html examples/repo-health-audit.html && node skills/inline-brief/scripts/compile.mjs examples/visual-direction-picker.src.html examples/visual-direction-picker.html",
+    "build:webmcp-demo": "node scripts/build-webmcp-demo.mjs"
   },
   "engines": {
     "node": ">=20"
