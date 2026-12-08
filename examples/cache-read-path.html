@@ -842,8 +842,6 @@ textarea.ib-pick-note {
 
 .ib-pick-btn {
   flex: 1;
-  min-width: 0;
-  white-space: nowrap;
   appearance: none;
   border: 1px solid var(--border);
   background: var(--secondary);
@@ -860,10 +858,16 @@ textarea.ib-pick-note {
   border-color: var(--ring, var(--info));
 }
 
-/* Three review buttons must fit a 3-column card at 728px. */
+/* Review: three buttons size to their labels and wrap instead of overflowing narrow 3-column cards. */
+.ib-picker[data-mode="review"] .ib-pick-actions {
+  flex-wrap: wrap;
+}
+
 .ib-picker[data-mode="review"] .ib-pick-actions .ib-pick-btn {
-  padding-left: 3px;
-  padding-right: 3px;
+  flex: 1 1 auto;
+  white-space: nowrap;
+  padding-left: 6px;
+  padding-right: 6px;
 }
 
 .ib-opt.is-liked .ib-pick-btn-like,
