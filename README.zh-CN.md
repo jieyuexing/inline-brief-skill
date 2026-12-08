@@ -101,7 +101,7 @@ mkdir -p .agents/skills && cp -R inline-brief-skill/skills/inline-brief .agents/
 | `<ib-flow>` / `<ib-node>` / `<ib-edge>` | 网格定位、自动布线的流程图，支持带标签连线与回退连线 |
 | `<ib-lanes>` / `<ib-lane>` / `<ib-step>` | 顺序泳道，步骤类型 `action`、`gate`、`break` |
 | `<ib-stepper>` / `<ib-stage>` | 分步播放器，按 `focus` 键联动高亮 |
-| `<ib-picker>` / `<ib-option>` / `<ib-preview>` | 可视化筛选确认面板（`triage` / `multi` / `single`），自动分组过滤、点击放大左右对比、单卡微调备注、带总体积预算的本地图片内联、一键复制及沙箱纯文本兜底 |
+| `<ib-picker>` / `<ib-option>` / `<ib-preview>` | 可视化筛选与逐项批量审批面板（`triage` / `multi` / `single` / `review`：通过/需改/删掉三态、多行批注、可选全局总评、结构化 Markdown 审批单复制），自动分组过滤、点击放大左右对比、带总体积预算的本地图片内联、沙箱纯文本兜底 |
 | `<ib-grid>`、`<ib-details>` | 双栏容器、折叠参考块 |
 
 `<ib-trend>` 示例：
