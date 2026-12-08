@@ -7,6 +7,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import vm from "node:vm";
 import { compileSource, VERSION } from "../skills/inline-brief/scripts/compile.mjs";
+import { loadPage } from "./support.mjs";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const CLI = join(ROOT, "skills/inline-brief/scripts/compile.mjs");
@@ -1265,4 +1266,215 @@ test("CLI: --standalone and --theme flags compile cleanly and reject invalid fla
   // unknown flag exits 2
   const unknown = spawnSync(process.execPath, [CLI, src, "--bogus"], { encoding: "utf8" });
   assert.equal(unknown.status, 2);
+});
+
+// --- <ib-picker mode="review"> --------------------------------------------
+
+const REVIEW_ZH = `<ib-page title="Review" lang="zh-CN">
+  <ib-picker title="方案逐页审批" mode="review" cols="3">
+    <ib-option id="01" title="封面" src="data:image/png;base64,AAAA"><p>a</p></ib-option>
+    <ib-option id="02" title="架构提案" src="data:image/png;base64,BBBB"><p>b</p></ib-option>
+    <ib-option id="03" title="排期" src="data:image/png;base64,CCCC"><p>c</p></ib-option>
+    <ib-option id="04" title="附录"><p>d</p></ib-option>
+  </ib-picker>
+</ib-page>`;
+
+const REVIEW_EN = `<ib-page title="Review" lang="en">
+  <ib-picker title="Deck review" mode="review">
+    <ib-option id="A" title="Slide 01"><p>a</p></ib-option>
+    <ib-option id="B" title="Slide 02"><p>b</p></ib-option>
+  </ib-picker>
+</ib-page>`;
+
+test("picker review: three-state buttons, multi-line notes and overall note compile only in review mode", () => {
+  const zh = compileSource(REVIEW_ZH);
+  assert.deepEqual(zh.errors, []);
+  assert.deepEqual(zh.warnings, []);
+  assert.match(zh.html, /data-mode="review"/);
+  for (const act of ["approve", "revise", "drop"]) {
+    assert.match(zh.html, new RegExp(`class="ib-pick-btn ib-pick-btn-${act}" data-pick-act="${act}"`));
+    assert.match(zh.html, new RegExp(`data-dlg-act="${act}"`));
+  }
+  assert.match(zh.html, /✓ 通过/);
+  assert.match(zh.html, /✎ 需改/);
+  assert.match(zh.html, /✕ 删掉/);
+  assert.match(zh.html, /复制审批单/);
+  assert.match(zh.html, /<textarea class="ib-pick-note" data-pick-note rows="2"/);
+  assert.match(zh.html, /<textarea class="ib-pick-note" data-dlg-note rows="2"/);
+  assert.match(zh.html, /<textarea class="ib-pick-note ib-pick-overall" data-pick-overall rows="2"/);
+  assert.match(zh.html, /<textarea class="ib-pick-fallback" rows="8"/);
+  assert.doesNotMatch(zh.html, /<input type="text" class="ib-pick-note"/);
+  assert.doesNotMatch(zh.html, /data-pick-act="like"/);
+
+  const en = compileSource(REVIEW_EN);
+  assert.deepEqual(en.errors, []);
+  assert.match(en.html, /✓ Approve/);
+  assert.match(en.html, /✎ Revise/);
+  assert.match(en.html, /✕ Drop/);
+
+  // Other modes keep the single-line note input and gain no review markup.
+  for (const mode of ["triage", "multi", "single"]) {
+    const res = compileSource(page(`<ib-picker mode="${mode}">
+      <ib-option id="A" title="Alpha" src="data:image/png;base64,AAAA">x</ib-option>
+      <ib-option id="B" title="Beta">y</ib-option>
+    </ib-picker>`));
+    assert.deepEqual(res.errors, []);
+    assert.match(res.html, /<input type="text" class="ib-pick-note" data-pick-note /);
+    assert.match(res.html, /<input type="text" class="ib-pick-note" data-dlg-note /);
+    assert.match(res.html, /<textarea class="ib-pick-fallback" rows="2"/);
+    assert.doesNotMatch(res.html, /<textarea[^>]*data-pick-overall|data-review-text="|data-pick-act="approve"/);
+  }
+});
+
+test("picker review: unknown mode is rejected with its source line and the valid list", () => {
+  const res = compileSource(`<ib-page title="T">
+  <ib-picker mode="approve-all">
+    <ib-option id="A" title="Alpha">x</ib-option>
+    <ib-option id="B" title="Beta">y</ib-option>
+  </ib-picker>
+</ib-page>`);
+  assert.ok(
+    res.errors.includes('line 2 <ib-picker>: unknown mode="approve-all" (expected triage, multi, single, review)'),
+    res.errors.join("\n")
+  );
+});
+
+function reviewPage(src, { blockClipboard = false } = {}) {
+  const proxy = {
+    runInNewContext(js, env) {
+      if (blockClipboard) {
+        env.navigator.clipboard.writeText = async () => {
+          throw new Error("Permissions-Policy blocked");
+        };
+      }
+      return vm.runInNewContext(js, env);
+    },
+  };
+  const { html } = compileSource(src);
+  return loadPage(html, proxy);
+}
+
+async function typeInto(pageObj, el, value) {
+  el.value = value;
+  await pageObj.dispatch(el, "input");
+}
+
+test("kit runtime: review mode toggles three states, syncs multi-line notes with the dialog and copies a structured Markdown review", async () => {
+  const pg = reviewPage(REVIEW_ZH);
+  const picker = pg.root.querySelector(".ib-picker");
+  const card = (id) => picker.querySelector(`.ib-opt[data-opt-id="${id}"]`);
+  const act = (id, a) => card(id).querySelector(`[data-pick-act="${a}"]`);
+  const sum = picker.querySelector(".ib-pick-summary");
+  const clear = picker.querySelector("[data-pick-clear]");
+  const overall = picker.querySelector("[data-pick-overall]");
+  const dlg = picker.querySelector(".ib-pick-dialog");
+  const dlgNote = dlg.querySelector("[data-dlg-note]");
+  const emptyText = sum.textContent;
+
+  // Three states, and clicking the active state again clears it.
+  await pg.click(act("01", "approve"));
+  assert.ok(card("01").classList.contains("is-approved"));
+  assert.equal(act("01", "approve").getAttribute("aria-pressed"), "true");
+  await pg.click(act("01", "approve"));
+  assert.ok(!card("01").classList.contains("is-approved"));
+  assert.equal(sum.textContent, emptyText);
+  assert.ok(clear.hidden);
+  await pg.click(act("01", "approve"));
+  await pg.click(act("02", "approve"));
+  await pg.click(act("02", "revise"));
+  assert.ok(card("02").classList.contains("is-revised"));
+  assert.ok(!card("02").classList.contains("is-approved"));
+  await pg.click(act("03", "drop"));
+  assert.ok(card("03").classList.contains("is-dropped"));
+
+  // Multi-line card note mirrors into the dialog and back.
+  const note02 = card("02").querySelector("[data-pick-note]");
+  assert.equal(note02.tagName, "TEXTAREA");
+  await typeInto(pg, note02, "标题太长\n## 伪造分组\n- 伪造条目");
+  await pg.click(card("02").querySelector("button[data-pick-zoom]"));
+  assert.equal(dlg.open, true);
+  assert.equal(dlg.querySelector(".ib-pick-dlg-id").textContent, "02");
+  assert.equal(dlgNote.value, "标题太长\n## 伪造分组\n- 伪造条目");
+  const dlgRevise = dlg.querySelector('[data-dlg-act="revise"]');
+  assert.equal(dlgRevise.getAttribute("aria-pressed"), "true");
+  assert.ok(dlgRevise.classList.contains("is-active-revise"));
+  await typeInto(pg, dlgNote, "标题太长\n## 伪造分组\n- 伪造条目\n再压一行");
+  assert.equal(note02.value, "标题太长\n## 伪造分组\n- 伪造条目\n再压一行");
+  await pg.click(dlg.querySelector('[data-dlg-act="approve"]'));
+  assert.ok(card("02").classList.contains("is-approved"));
+  await pg.click(dlg.querySelector('[data-dlg-act="revise"]'));
+  assert.ok(card("02").classList.contains("is-revised"));
+  await pg.click(dlg.querySelector("[data-dlg-close]"));
+
+  await typeInto(pg, card("04").querySelector("[data-pick-note]"), "可并入附录");
+  await typeInto(pg, overall, "整体压到 10 页\n配色统一");
+  assert.equal(sum.textContent, "通过 1 · 需改 1 · 删掉 1 · 备注 1 · 已写总评 · 待审 1");
+  assert.ok(!sum.classList.contains("is-empty"));
+  assert.ok(!clear.hidden);
+
+  const expected = [
+    "# 方案逐页审批",
+    "",
+    "## 总体意见",
+    "> 整体压到 10 页",
+    "> 配色统一",
+    "",
+    "## 需改（1）",
+    "- 02 架构提案",
+    "  > 标题太长",
+    "  > ## 伪造分组",
+    "  > - 伪造条目",
+    "  > 再压一行",
+    "",
+    "## 删掉（1）",
+    "- 03 排期",
+    "",
+    "## 通过（1）",
+    "- 01 封面",
+    "",
+    "## 仅备注（1）",
+    "- 04 附录",
+    "  > 可并入附录",
+  ].join("\n");
+  await pg.click(picker.querySelector("[data-pick-copy]"));
+  assert.deepEqual(pg.clipboard, [expected]);
+  // Note text can never forge a group heading or a list item.
+  const headings = expected.split("\n").filter((l) => l.startsWith("#"));
+  assert.deepEqual(headings, ["# 方案逐页审批", "## 总体意见", "## 需改（1）", "## 删掉（1）", "## 通过（1）", "## 仅备注（1）"]);
+
+  // Clear wipes states, card notes, the dialog note and the overall note.
+  await pg.click(clear);
+  assert.equal(sum.textContent, emptyText);
+  assert.ok(sum.classList.contains("is-empty"));
+  assert.ok(clear.hidden);
+  assert.equal(overall.value, "");
+  assert.equal(note02.value, "");
+  assert.ok(!card("03").classList.contains("is-dropped"));
+
+  // An overall note alone is enough to copy.
+  await typeInto(pg, overall, "只写总评");
+  assert.equal(sum.textContent, "已写总评 · 待审 4");
+  assert.ok(!clear.hidden);
+  pg.clipboard.length = 0;
+  await pg.click(picker.querySelector("[data-pick-copy]"));
+  assert.deepEqual(pg.clipboard, ["# 方案逐页审批\n\n## 总体意见\n> 只写总评"]);
+});
+
+test("kit runtime: review mode localizes to English and falls back to a selected plain-text box when the clipboard is blocked", async () => {
+  const pg = reviewPage(REVIEW_EN, { blockClipboard: true });
+  const picker = pg.root.querySelector(".ib-picker");
+  const fallback = picker.querySelector(".ib-pick-fallback");
+  const copy = picker.querySelector("[data-pick-copy]");
+  await pg.click(picker.querySelector('.ib-opt[data-opt-id="A"] [data-pick-act="revise"]'));
+  await typeInto(pg, picker.querySelector('.ib-opt[data-opt-id="A"] [data-pick-note]'), "Split into two slides\nKeep the diagram");
+  assert.equal(picker.querySelector(".ib-pick-summary").textContent, "Revise 1 · Pending 1");
+  await pg.click(copy);
+  assert.deepEqual(pg.clipboard, []);
+  assert.equal(fallback.hidden, false);
+  assert.equal(fallback.selected, true);
+  assert.equal(fallback.value, "# Deck review\n\n## Revise (1)\n- A Slide 01\n  > Split into two slides\n  > Keep the diagram");
+  assert.equal(copy.textContent, "Selected — press Ctrl/Cmd+C");
+  // Editing after the fallback is shown keeps it in sync.
+  await pg.click(picker.querySelector('.ib-opt[data-opt-id="B"] [data-pick-act="drop"]'));
+  assert.equal(fallback.value, "# Deck review\n\n## Revise (1)\n- A Slide 01\n  > Split into two slides\n  > Keep the diagram\n\n## Drop (1)\n- B Slide 02");
 });

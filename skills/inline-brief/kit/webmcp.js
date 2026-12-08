@@ -29,12 +29,8 @@
   const pickerIndexProp = multiPicker
     ? { pickerIndex: { type: "integer", description: `Zero-based picker index (0..${pickers.length - 1}, default 0)` } }
     : {};
-  const firstMode = pickers[0].mode;
-  const decisionEnum = pickers.every((p) => p.mode === firstMode)
-    ? firstMode === "triage"
-      ? ["like", "skip", "clear"]
-      : ["select", "clear"]
-    : ["like", "skip", "select", "clear"];
+  // Union of every picker's decisions (runtime.js owns the per-mode lists), with "clear" last.
+  const decisionEnum = [...new Set(pickers.flatMap((p) => p.decisions.filter((d) => d !== "clear"))), "clear"];
 
   const wrapJson = (payload) => ({
     content: [{ type: "text", text: JSON.stringify(payload) }],
@@ -44,7 +40,7 @@
     {
       name: "get_picker_state",
       description:
-        "Read current human and agent selections, notes, active filter, and human-locked option flags from the inline-brief picker.",
+        "Read current human and agent selections, notes, active filter, and human-locked option flags from the inline-brief picker. Review-mode pickers also return the human-only overallNote and a Markdown review sheet as summary.",
       inputSchema: {
         type: "object",
         properties: { ...pickerIndexProp },
@@ -60,7 +56,7 @@
     {
       name: "propose_decision",
       description:
-        "Propose a decision or short note for an option in the picker. Respects the Human Priority Lock: options already marked or annotated by the human cannot be overwritten and return blocked=true with reason='human_locked'.",
+        "Propose a decision or short note for an option in the picker (review mode: approve, revise or drop). Respects the Human Priority Lock: options already marked or annotated by the human cannot be overwritten and return blocked=true with reason='human_locked'. The review-mode overall note is human-only and cannot be proposed.",
       inputSchema: {
         type: "object",
         properties: {

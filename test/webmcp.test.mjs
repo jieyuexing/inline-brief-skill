@@ -219,3 +219,87 @@ test("webmcp runtime: degrades silently when document.modelContext is absent", (
   assert.equal(env.win.__inlineBriefWebMCP.registered, false);
   assert.equal(env.win.__inlineBriefWebMCP.reason, "no_model_context");
 });
+
+const REVIEW_SRC = `<ib-page title="WebMCP Review Test" lang="en">
+  <ib-picker title="Deck review" mode="review" cols="2">
+    <ib-option id="A" title="Slide 01" sub="Cover"></ib-option>
+    <ib-option id="B" title="Slide 02" sub="Architecture Proposal"></ib-option>
+    <ib-option id="C" title="Slide 03" sub="Timeline"></ib-option>
+  </ib-picker>
+</ib-page>`;
+
+test("webmcp runtime: review mode exposes approve/revise/drop, reports the overall note and keeps human work locked", async () => {
+  const { html } = compileSource(REVIEW_SRC, { standalone: true, webmcp: true });
+  const env = runCompiledInVm(html, { withModelContext: true });
+  await env.win.__inlineBriefWebMCP.ready;
+
+  const propose = env.registered.get("propose_decision").def;
+  assert.deepEqual(Array.from(propose.inputSchema.properties.decision.enum), ["approve", "revise", "drop", "clear"]);
+
+  const root = env.doc.querySelector(".ib-picker");
+  const cardA = env.doc.querySelector('.ib-opt[data-opt-id="A"]');
+  const cardB = env.doc.querySelector('.ib-opt[data-opt-id="B"]');
+  const cardC = env.doc.querySelector('.ib-opt[data-opt-id="C"]');
+  await env.page.click(cardA.querySelector('[data-pick-act="approve"]'));
+  const noteC = cardC.querySelector("[data-pick-note]");
+  noteC.value = "Merge with slide 02\nkeep chart";
+  await env.page.dispatch(noteC, "input");
+  const overall = root.querySelector("[data-pick-overall]");
+  overall.value = "Cut the deck to 10 slides";
+  await env.page.dispatch(overall, "input");
+
+  const state = await env.invoke("get_picker_state");
+  assert.equal(state.mode, "review");
+  assert.equal(state.overallNote, "Cut the deck to 10 slides");
+  assert.equal(state.options.find((o) => o.id === "A").decision, "approve");
+  assert.equal(state.options.find((o) => o.id === "C").note, "Merge with slide 02\nkeep chart");
+  assert.match(state.summary, /^# Deck review\n\n## Overall\n> Cut the deck to 10 slides\n\n## Approve \(1\)\n- A Slide 01/);
+
+  // Human-approved A and human-annotated C stay locked.
+  const blockedA = await env.invoke("propose_decision", { optionId: "A", decision: "drop" });
+  assert.equal(blockedA.blocked, true);
+  assert.equal(blockedA.reason, "human_locked");
+  assert.equal(blockedA.humanDecision, "approve");
+  assert.ok(cardA.classList.contains("is-approved"));
+  const blockedC = await env.invoke("propose_decision", { optionId: "C", note: "agent rewrite" });
+  assert.equal(blockedC.blocked, true);
+  assert.equal(noteC.value, "Merge with slide 02\nkeep chart");
+
+  // Untouched B accepts an agent revise; triage decisions are refused.
+  const wrong = await env.invoke("propose_decision", { optionId: "B", decision: "like" });
+  assert.equal(wrong.error, "invalid_decision");
+  assert.deepEqual(wrong.allowed, ["approve", "revise", "drop", "clear"]);
+  const applied = await env.invoke("propose_decision", { optionId: "B", decision: "revise", note: "tighten copy", overallNote: "agent overall" });
+  assert.equal(applied.ok, true);
+  assert.equal(applied.author, "agent");
+  assert.ok(cardB.classList.contains("is-revised"));
+  assert.ok(cardB.classList.contains("is-agent-proposed"));
+
+  // The overall note is human-only: agents read it but cannot write it.
+  const after = await env.invoke("get_picker_state");
+  assert.equal(after.overallNote, "Cut the deck to 10 slides");
+  assert.equal(overall.value, "Cut the deck to 10 slides");
+
+  // The human takes B over; the agent can no longer change it.
+  await env.page.click(cardB.querySelector('[data-pick-act="drop"]'));
+  const blockedB = await env.invoke("propose_decision", { optionId: "B", decision: "approve" });
+  assert.equal(blockedB.blocked, true);
+  assert.ok(cardB.classList.contains("is-dropped"));
+});
+
+test("webmcp runtime: mixed triage and review pickers advertise the union of their decisions", async () => {
+  const src = `<ib-page title="Mixed" lang="en">
+  <ib-picker mode="triage"><ib-option id="A" title="Alpha"></ib-option><ib-option id="B" title="Beta"></ib-option></ib-picker>
+  <ib-picker mode="review"><ib-option id="C" title="Slide 01"></ib-option><ib-option id="D" title="Slide 02"></ib-option></ib-picker>
+</ib-page>`;
+  const { html, errors } = compileSource(src, { standalone: true, webmcp: true });
+  assert.deepEqual(errors, []);
+  const env = runCompiledInVm(html, { withModelContext: true });
+  await env.win.__inlineBriefWebMCP.ready;
+  const schema = env.registered.get("propose_decision").def.inputSchema;
+  assert.deepEqual(Array.from(schema.properties.decision.enum), ["like", "skip", "approve", "revise", "drop", "clear"]);
+  const res = await env.invoke("propose_decision", { pickerIndex: 1, optionId: "C", decision: "approve" });
+  assert.equal(res.ok, true);
+  const bad = await env.invoke("propose_decision", { pickerIndex: 0, optionId: "A", decision: "approve" });
+  assert.equal(bad.error, "invalid_decision");
+});

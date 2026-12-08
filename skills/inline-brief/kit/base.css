@@ -499,12 +499,17 @@ details.ib-fold pre {
   gap: 10px;
 }
 
+/* Title above note: the picker has no card padding, so a right-aligned note would sit on the frame edge. */
 .ib-pick-top {
   display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 6px 10px;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+}
+
+.ib-pick-top > * {
+  max-width: 100%;
+  overflow-wrap: anywhere;
 }
 
 .ib-pick-filters {
@@ -568,9 +573,25 @@ details.ib-fold pre {
 }
 
 .ib-opt.is-liked,
-.ib-opt.is-selected {
+.ib-opt.is-selected,
+.ib-opt.is-approved {
   border-color: var(--success);
   box-shadow: 0 0 0 1px var(--success);
+}
+
+.ib-opt.is-revised {
+  border-color: var(--warning);
+  box-shadow: 0 0 0 1px var(--warning);
+}
+
+/* Dropped cards fade their content but keep the comment and buttons readable. */
+.ib-opt.is-dropped {
+  border-color: var(--destructive);
+}
+
+.ib-opt.is-dropped .ib-pick-media,
+.ib-opt.is-dropped .ib-pick-desc {
+  opacity: 0.4;
 }
 
 .ib-opt.is-skipped {
@@ -793,6 +814,18 @@ details.ib-fold pre {
   border-color: var(--ring, var(--info));
 }
 
+textarea.ib-pick-note {
+  display: block;
+  resize: vertical;
+  line-height: 1.4;
+}
+
+.ib-pick-overall {
+  background: var(--card);
+  padding: 8px 10px;
+  font-size: 12px;
+}
+
 .ib-pick-actions {
   padding-top: 6px;
   display: flex;
@@ -801,6 +834,8 @@ details.ib-fold pre {
 
 .ib-pick-btn {
   flex: 1;
+  min-width: 0;
+  white-space: nowrap;
   appearance: none;
   border: 1px solid var(--border);
   background: var(--secondary);
@@ -817,15 +852,30 @@ details.ib-fold pre {
   border-color: var(--ring, var(--info));
 }
 
+/* Three review buttons must fit a 3-column card at 728px. */
+.ib-picker[data-mode="review"] .ib-pick-actions .ib-pick-btn {
+  padding-left: 3px;
+  padding-right: 3px;
+}
+
 .ib-opt.is-liked .ib-pick-btn-like,
-.ib-opt.is-selected .ib-pick-btn-select {
+.ib-opt.is-selected .ib-pick-btn-select,
+.ib-opt.is-approved .ib-pick-btn-approve {
   background: var(--success);
   border-color: var(--success);
   color: var(--card);
   font-weight: 700;
 }
 
-.ib-opt.is-skipped .ib-pick-btn-skip {
+.ib-opt.is-revised .ib-pick-btn-revise {
+  background: var(--warning);
+  border-color: var(--warning);
+  color: var(--card);
+  font-weight: 700;
+}
+
+.ib-opt.is-skipped .ib-pick-btn-skip,
+.ib-opt.is-dropped .ib-pick-btn-drop {
   background: var(--destructive);
   border-color: var(--destructive);
   color: var(--card);
@@ -1005,6 +1055,10 @@ details.ib-fold pre {
   flex: 1 1 220px;
 }
 
+.ib-picker[data-mode="review"] .ib-pick-dlg-controls {
+  align-items: flex-end;
+}
+
 .ib-pick-dlg-btns {
   display: inline-flex;
   gap: 6px;
@@ -1017,14 +1071,23 @@ details.ib-fold pre {
 }
 
 .ib-pick-dlg-btns .ib-pick-btn.is-active-like,
-.ib-pick-dlg-btns .ib-pick-btn.is-active-select {
+.ib-pick-dlg-btns .ib-pick-btn.is-active-select,
+.ib-pick-dlg-btns .ib-pick-btn.is-active-approve {
   background: var(--success);
   border-color: var(--success);
   color: var(--card);
   font-weight: 700;
 }
 
-.ib-pick-dlg-btns .ib-pick-btn.is-active-skip {
+.ib-pick-dlg-btns .ib-pick-btn.is-active-revise {
+  background: var(--warning);
+  border-color: var(--warning);
+  color: var(--card);
+  font-weight: 700;
+}
+
+.ib-pick-dlg-btns .ib-pick-btn.is-active-skip,
+.ib-pick-dlg-btns .ib-pick-btn.is-active-drop {
   background: var(--destructive);
   border-color: var(--destructive);
   color: var(--card);

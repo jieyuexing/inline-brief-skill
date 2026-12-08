@@ -113,7 +113,7 @@ Lets the user filter candidates by category, mark choices directly on screen, an
 ```
 
 - Needs at least 2 `<ib-option>` children. Every `<ib-option>` requires a unique `id` (within the picker) and a `title`.
-- `mode` is `triage` (default: `★ Shortlist` / `✕ Skip`), `multi` (`✓ Select`), or `single` (`◉ Choose`). UI labels localize automatically when `<ib-page lang="zh...">` is set. `copy-label` overrides the Copy button text.
+- `mode` is `triage` (default: `★ Shortlist` / `✕ Skip`), `multi` (`✓ Select`), `single` (`◉ Choose`), or `review` (`✓ Approve` / `✎ Revise` / `✕ Drop`, see below). UI labels localize automatically when `<ib-page lang="zh...">` is set. `copy-label` overrides the Copy button text.
 - `cols` is `2` (default, collapses to 1 column at `<= 560px`) or `3`.
 - `group` (optional): when at least 2 distinct groups exist, the compiler auto-renders a category filter pill bar (`All (N)` + one pill per group).
 - Visual thumbnail (optional — omit both `src` and `<ib-preview>` for clean text/decision cards):
@@ -121,9 +121,32 @@ Lets the user filter candidates by category, mark choices directly on screen, an
   - `<ib-preview>...</ib-preview>`: inline theme-native `<svg viewBox="...">` or compact HTML preview. Cannot be combined with `src` on the same `<ib-option>`.
 - Built-in **zoom & A/B compare** + **per-card notes** + **sandbox copy fallback**:
   - Cards with media render a `⤢` zoom/compare button (clicking an `<ib-preview>` SVG also opens it; bare `<img>` clicks remain compatible with T3's native image lightbox). Inside the `<dialog>` compare view, users step `←` / `→` across visible candidates and mark or annotate directly.
-  - Each card includes a short single-line note input; notes are appended inside parentheses in the copied summary (and standalone notes on unmarked cards appear under `Notes:` / `备注：`).
+  - Each card includes a short single-line note input (a multi-line comment in `review` mode); notes are appended inside parentheses in the copied summary (and standalone notes on unmarked cards appear under `Notes:` / `备注：`).
   - If the sandboxed iframe blocks clipboard writes, clicking Copy reveals and auto-selects a read-only plain-text `<textarea>` for instant `⌘C` / `Ctrl+C`.
 - `badge` + `tone` (`neutral`, `info`, `ok`, `warn`, `danger`) adds a status pill (e.g. license, risk, recommendation). `focus` links the card to other charts/flows on the page.
+
+### Choosing a mode
+
+| Mode | Use when | Card controls | Copied text |
+| --- | --- | --- | --- |
+| `triage` | shortlist a few directions out of many | `★ Shortlist` / `✕ Skip`, one-line note | one line: `Shortlist: … \| Skip: …` |
+| `multi` | pick any number of items | `✓ Select`, one-line note | one line: `Selected: …` |
+| `single` | pick exactly one | `◉ Choose`, one-line note | one line: `Selected: …` |
+| `review` | approve every slide, page or asset one by one and hand the decisions back to an agent | `✓ Approve` / `✎ Revise` / `✕ Drop`, multi-line comment, plus one overall comment | a Markdown review sheet |
+
+### `mode="review"` - batch approval
+
+```html
+<ib-picker title="Deck review (12 slides)" note="Zoom to page through, mark each slide, then copy" mode="review" cols="2">
+  <ib-option id="S01" title="Slide 01 Cover" src="slides/slide-01.webp" fit="contain"></ib-option>
+  <ib-option id="S02" title="Slide 02 Architecture Proposal" src="slides/slide-02.webp" fit="contain"></ib-option>
+</ib-picker>
+```
+
+- Each card gets three state buttons (`--success` / `--warning` / `--destructive`); clicking the active one again clears it. The card and the zoom dialog share one 2-row `<textarea>` comment that keeps line breaks.
+- An overall comment box sits above the bar. The bar shows counts only (`Approve 3 · Revise 2 · Drop 1 · Pending 6`); Copy works as soon as any card is marked or any comment, card or overall, is written.
+- Copy produces Markdown in a fixed order, skipping empty groups: picker title, `## Overall`, `## Revise (n)`, `## Drop (n)`, `## Approve (n)`, `## Notes only (n)`. Each item is `- <id> <title>`; every comment line is quoted with `>` so it can never forge a heading or an item. Chinese pages use `总体意见 / 需改 / 删掉 / 通过 / 仅备注`.
+- With `--standalone --webmcp`, `propose_decision` accepts `approve`, `revise`, `drop` or `clear` and the Human Priority Lock protects every card the human marked or commented on. `get_picker_state` also returns `overallNote` and the Markdown sheet as `summary`; the overall comment is human-only and agents cannot write it.
 
 ## 8. `<ib-grid>` - two-column wrapper
 

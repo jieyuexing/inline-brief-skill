@@ -44,7 +44,7 @@ const TONE_EDGE = {
 const VALID_TONES = new Set(["neutral", "info", "ok", "warn", "danger"]);
 const VALID_KINDS = new Set(["action", "gate", "break"]);
 const VALID_CURVES = new Set(["auto", "top", "bottom"]);
-const VALID_PICK_MODES = new Set(["triage", "multi", "single"]);
+const VALID_PICK_MODES = new Set(["triage", "multi", "single", "review"]);
 const VALID_PICK_FITS = new Set(["cover", "contain", "pixel"]);
 const VALID_PICK_COLS = new Set(["2", "3"]);
 const LOCAL_IMAGE_MIMES = {
@@ -869,7 +869,7 @@ function renderPicker(attrs, body, offset, src, ctx, bodyOffset = offset) {
   const line = lineAt(src, offset);
   let mode = attrs.mode === undefined ? "triage" : attrs.mode;
   if (!VALID_PICK_MODES.has(mode)) {
-    ctx.errors.push(`line ${line} <ib-picker>: unknown mode="${mode}" (expected triage, multi, single)`);
+    ctx.errors.push(`line ${line} <ib-picker>: unknown mode="${mode}" (expected triage, multi, single, review)`);
     mode = "triage";
   }
   let cols = attrs.cols === undefined ? "2" : String(attrs.cols);
@@ -893,17 +893,35 @@ function renderPicker(attrs, body, offset, src, ctx, bodyOffset = offset) {
         like: "★ 心仪",
         skip: "✕ 排除",
         select: mode === "single" ? "◉ 选择" : "✓ 选中",
+        approve: "✓ 通过",
+        revise: "✎ 需改",
+        drop: "✕ 删掉",
         clear: "清空",
-        copy: attrs["copy-label"] || "复制选择",
+        copy: attrs["copy-label"] || (mode === "review" ? "复制审批单" : "复制选择"),
         copied: "已复制",
         fallback: "已选中，按 ⌘C 复制",
         emptyCopy: "请先标记选项或填备注",
         zoom: "⤢ 对比",
-        notePlaceholder: "微调意见（选填，复制时带出）",
+        notePlaceholder: mode === "review" ? "批注（选填，可换行）" : "微调意见（选填，复制时带出）",
+        overallPlaceholder: "整体意见 / 补充要求（选填，复制时置顶带出）",
         empty:
           mode === "triage"
             ? "尚未标记：点卡片上的「★ 心仪 / ✕ 排除」或填微调意见，再复制汇总。"
-            : "尚未选择：点卡片按钮标记选项或填微调意见，再复制汇总。",
+            : mode === "review"
+              ? "尚未审批：逐卡点「✓ 通过 / ✎ 需改 / ✕ 删掉」或写批注，再复制审批单。"
+              : "尚未选择：点卡片按钮标记选项或填微调意见，再复制汇总。",
+        review: {
+          approve: "通过",
+          revise: "需改",
+          drop: "删掉",
+          notes: "仅备注",
+          overall: "总体意见",
+          noteCount: "备注",
+          overallSet: "已写总评",
+          pending: "待审",
+          countOpen: "（",
+          countClose: "）",
+        },
         likePrefix: "心仪：",
         skipPrefix: "排除：",
         selectPrefix: "已选：",
@@ -918,17 +936,35 @@ function renderPicker(attrs, body, offset, src, ctx, bodyOffset = offset) {
         like: "★ Shortlist",
         skip: "✕ Skip",
         select: mode === "single" ? "◉ Choose" : "✓ Select",
+        approve: "✓ Approve",
+        revise: "✎ Revise",
+        drop: "✕ Drop",
         clear: "Clear",
-        copy: attrs["copy-label"] || "Copy selection",
+        copy: attrs["copy-label"] || (mode === "review" ? "Copy review" : "Copy selection"),
         copied: "Copied",
         fallback: "Selected — press Ctrl/Cmd+C",
         emptyCopy: "Mark a card or add a note first",
         zoom: "⤢ Zoom",
-        notePlaceholder: "Short note (optional, included on copy)",
+        notePlaceholder: mode === "review" ? "Comment (optional, multi-line)" : "Short note (optional, included on copy)",
+        overallPlaceholder: "Overall comment / extra requests (optional, copied first)",
         empty:
           mode === "triage"
             ? "No selection yet: mark cards with Shortlist / Skip or add a note, then copy."
-            : "No selection yet: pick cards or add a note, then copy.",
+            : mode === "review"
+              ? "Nothing reviewed yet: mark cards Approve / Revise / Drop or add a comment, then copy."
+              : "No selection yet: pick cards or add a note, then copy.",
+        review: {
+          approve: "Approve",
+          revise: "Revise",
+          drop: "Drop",
+          notes: "Notes only",
+          overall: "Overall",
+          noteCount: "Notes",
+          overallSet: "Overall note",
+          pending: "Pending",
+          countOpen: " (",
+          countClose: ")",
+        },
         likePrefix: "Shortlist: ",
         skipPrefix: "Skip: ",
         selectPrefix: "Selected: ",
@@ -1016,6 +1052,20 @@ function renderPicker(attrs, body, offset, src, ctx, bodyOffset = offset) {
       </div>`
       : "";
 
+  // Review mode: three-state buttons and multi-line notes; other modes keep their exact markup.
+  const acts = mode === "triage" ? ["like", "skip"] : mode === "review" ? ["approve", "revise", "drop"] : ["select"];
+  const actionButtons = (dataAttr, cardCls, sep) =>
+    acts
+      .map(
+        (act) =>
+          `<button type="button" class="ib-pick-btn${cardCls ? ` ib-pick-btn-${act}` : ""}" ${dataAttr}="${act}" aria-pressed="false">${escHtml(ui[act])}</button>`
+      )
+      .join(sep);
+  const noteField = (dataAttr, label) =>
+    mode === "review"
+      ? `<textarea class="ib-pick-note" ${dataAttr} rows="2" placeholder="${escHtml(ui.notePlaceholder)}" aria-label="${escHtml(label)}"></textarea>`
+      : `<input type="text" class="ib-pick-note" ${dataAttr} placeholder="${escHtml(ui.notePlaceholder)}" aria-label="${escHtml(label)}" />`;
+
   let hasAnyMedia = false;
   const cardsHtml = parsed
     .map((o) => {
@@ -1040,11 +1090,7 @@ function renderPicker(attrs, body, offset, src, ctx, bodyOffset = offset) {
       const inlineIdHtml = !hasMedia ? `<span class="ib-pick-id-inline">${escHtml(o.id)}</span>` : "";
       const subHtml = o.attrs.sub ? `<div class="ib-pick-sub">${escHtml(o.attrs.sub)}</div>` : "";
       const descHtml = o.descHtml ? `<div class="ib-pick-desc">${o.descHtml}</div>` : "";
-      const actionsHtml =
-        mode === "triage"
-          ? `<button type="button" class="ib-pick-btn ib-pick-btn-like" data-pick-act="like" aria-pressed="false">${escHtml(ui.like)}</button>
-            <button type="button" class="ib-pick-btn ib-pick-btn-skip" data-pick-act="skip" aria-pressed="false">${escHtml(ui.skip)}</button>`
-          : `<button type="button" class="ib-pick-btn ib-pick-btn-select" data-pick-act="select" aria-pressed="false">${escHtml(ui.select)}</button>`;
+      const actionsHtml = actionButtons("data-pick-act", true, "\n            ");
 
       return `<article class="ib-opt" data-opt-id="${escHtml(o.id)}" data-opt-title="${escHtml(o.title)}" data-opt-group="${escHtml(o.group)}"${focusAttr(o.attrs.focus)}>
         ${mediaHtml}
@@ -1056,7 +1102,7 @@ function renderPicker(attrs, body, offset, src, ctx, bodyOffset = offset) {
           ${subHtml}
           ${descHtml}
           <div class="ib-pick-note-wrap">
-            <input type="text" class="ib-pick-note" data-pick-note placeholder="${escHtml(ui.notePlaceholder)}" aria-label="${escHtml(o.title)} note" />
+            ${noteField("data-pick-note", `${o.title} note`)}
           </div>
           <div class="ib-pick-actions">
             ${actionsHtml}
@@ -1066,11 +1112,7 @@ function renderPicker(attrs, body, offset, src, ctx, bodyOffset = offset) {
     })
     .join("\n");
 
-  const dlgBtnsHtml =
-    mode === "triage"
-      ? `<button type="button" class="ib-pick-btn" data-dlg-act="like" aria-pressed="false">${escHtml(ui.like)}</button>
-          <button type="button" class="ib-pick-btn" data-dlg-act="skip" aria-pressed="false">${escHtml(ui.skip)}</button>`
-      : `<button type="button" class="ib-pick-btn" data-dlg-act="select" aria-pressed="false">${escHtml(ui.select)}</button>`;
+  const dlgBtnsHtml = actionButtons("data-dlg-act", false, "\n          ");
 
   const dialogHtml = hasAnyMedia
     ? `<dialog class="ib-pick-dialog" aria-label="${escHtml(attrs.title || "Compare options")}">
@@ -1087,7 +1129,7 @@ function renderPicker(attrs, body, offset, src, ctx, bodyOffset = offset) {
       <div class="ib-pick-dlg-foot">
         <div class="ib-pick-dlg-desc"></div>
         <div class="ib-pick-dlg-controls">
-          <input type="text" class="ib-pick-note" data-dlg-note placeholder="${escHtml(ui.notePlaceholder)}" aria-label="Option note" />
+          ${noteField("data-dlg-note", "Option note")}
           <div class="ib-pick-dlg-btns">
             ${dlgBtnsHtml}
           </div>
@@ -1097,19 +1139,27 @@ function renderPicker(attrs, body, offset, src, ctx, bodyOffset = offset) {
     : "";
 
   const capHtml = attrs.caption ? `<div class="ib-note">${escHtml(attrs.caption)}</div>` : "";
-  return `<section class="ib-picker" data-mode="${escHtml(mode)}" data-empty-text="${escHtml(ui.empty)}" data-like-prefix="${escHtml(ui.likePrefix)}" data-skip-prefix="${escHtml(ui.skipPrefix)}" data-select-prefix="${escHtml(ui.selectPrefix)}" data-note-prefix="${escHtml(ui.notePrefix)}" data-note-open="${escHtml(ui.noteOpen)}" data-note-close="${escHtml(ui.noteClose)}" data-item-sep="${escHtml(ui.itemSep)}" data-group-sep="${escHtml(ui.groupSep)}" data-copied-label="${escHtml(ui.copied)}" data-copy-fallback-label="${escHtml(ui.fallback)}" data-copy-empty-label="${escHtml(ui.emptyCopy)}">
+  const isReview = mode === "review";
+  const reviewAttr = isReview ? ` data-review-text="${escHtml(JSON.stringify({ title: attrs.title || "", ...ui.review }))}"` : "";
+  const overallHtml = isReview
+    ? `
+    <div class="ib-pick-overall-wrap">
+      <textarea class="ib-pick-note ib-pick-overall" data-pick-overall rows="2" placeholder="${escHtml(ui.overallPlaceholder)}" aria-label="${escHtml(ui.overallPlaceholder)}"></textarea>
+    </div>`
+    : "";
+  return `<section class="ib-picker" data-mode="${escHtml(mode)}" data-empty-text="${escHtml(ui.empty)}" data-like-prefix="${escHtml(ui.likePrefix)}" data-skip-prefix="${escHtml(ui.skipPrefix)}" data-select-prefix="${escHtml(ui.selectPrefix)}" data-note-prefix="${escHtml(ui.notePrefix)}" data-note-open="${escHtml(ui.noteOpen)}" data-note-close="${escHtml(ui.noteClose)}" data-item-sep="${escHtml(ui.itemSep)}" data-group-sep="${escHtml(ui.groupSep)}" data-copied-label="${escHtml(ui.copied)}" data-copy-fallback-label="${escHtml(ui.fallback)}" data-copy-empty-label="${escHtml(ui.emptyCopy)}"${reviewAttr}>
     ${headerHtml}
     ${filterBar}
     <div class="ib-pick-grid" style="--ib-pick-cols:${cols}">
       ${cardsHtml}
-    </div>
+    </div>${overallHtml}
     <div class="ib-pick-bar">
       <div class="ib-pick-summary is-empty">${escHtml(ui.empty)}</div>
       <div class="ib-pick-bar-btns">
         <button type="button" class="ib-btn" data-pick-clear hidden>${escHtml(ui.clear)}</button>
         <button type="button" class="ib-pick-copy" data-pick-copy>${escHtml(ui.copy)}</button>
       </div>
-      <textarea class="ib-pick-fallback" rows="2" readonly hidden aria-label="Selection summary plain text"></textarea>
+      <textarea class="ib-pick-fallback" rows="${isReview ? 8 : 2}" readonly hidden aria-label="Selection summary plain text"></textarea>
     </div>
     ${dialogHtml}
     ${capHtml}

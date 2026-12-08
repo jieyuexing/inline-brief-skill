@@ -61,7 +61,7 @@
   });
 
   document.addEventListener("click", (e) => {
-    if (e.target && e.target.closest && e.target.closest(".ib-stepper-btns, .ib-pick-actions, .ib-pick-filters, .ib-pick-bar-btns, .ib-pick-note-wrap, .ib-pick-zoom, .ib-pick-preview, .ib-pick-dialog, .ib-pick-fallback, .ib-theme-toggle")) return;
+    if (e.target && e.target.closest && e.target.closest(".ib-stepper-btns, .ib-pick-actions, .ib-pick-filters, .ib-pick-bar-btns, .ib-pick-note-wrap, .ib-pick-overall-wrap, .ib-pick-zoom, .ib-pick-preview, .ib-pick-dialog, .ib-pick-fallback, .ib-theme-toggle")) return;
     const el = e.target && e.target.closest ? e.target.closest("[data-focus]") : null;
     if (!el) return;
     const keys = parseKeys(el.getAttribute("data-focus"));
@@ -159,8 +159,11 @@
   });
 
   // Interactive visual picker widgets (isolated per-instance state)
+  const MODE_ACTS = { triage: ["like", "skip"], multi: ["select"], single: ["select"], review: ["approve", "revise", "drop"] };
   document.querySelectorAll(".ib-picker").forEach((root) => {
-    const mode = root.dataset.mode || "triage";
+    const mode = MODE_ACTS[root.dataset.mode] ? root.dataset.mode : "triage";
+    const decisions = MODE_ACTS[mode].concat("clear");
+    const isReview = mode === "review";
     const cards = Array.from(root.querySelectorAll(".ib-opt"));
     if (!cards.length) return;
     const pills = Array.from(root.querySelectorAll(".ib-pick-pill"));
@@ -169,6 +172,14 @@
     const clearBtn = root.querySelector("[data-pick-clear]");
     const fallbackEl = root.querySelector(".ib-pick-fallback");
     const dialog = root.querySelector(".ib-pick-dialog");
+    const overallEl = root.querySelector("[data-pick-overall]");
+    let overallNote = "";
+    let reviewText = {};
+    try {
+      reviewText = JSON.parse(root.dataset.reviewText || "{}");
+    } catch {
+      reviewText = {};
+    }
     const state = new Map();
     const notes = new Map();
     const humanTouched = new Set();
@@ -197,7 +208,58 @@
       return note ? `${base}${noteOpen}${note}${noteClose}` : base;
     }
 
+    // Review mode copies a Markdown review sheet; every note line is quoted so it cannot forge a heading or list item.
+    const oneLine = (s) => String(s || "").replace(/\s+/g, " ").trim();
+    const quote = (text, indent) =>
+      text
+        .replace(/\r\n?/g, "\n")
+        .split("\n")
+        .map((l) => (l.trimEnd() ? `${indent}> ${l.trimEnd()}` : `${indent}>`))
+        .join("\n");
+
+    function reviewGroups() {
+      const groups = { revise: [], drop: [], approve: [], notes: [] };
+      for (const c of cards) {
+        const id = c.dataset.optId || "";
+        const note = (notes.get(id) || "").trim();
+        const key = state.get(id) || (note ? "notes" : null);
+        if (!key) continue;
+        const title = oneLine(c.dataset.optTitle);
+        const head = `- ${title ? `${oneLine(id)} ${title}` : oneLine(id)}`;
+        groups[key].push(note ? `${head}\n${quote(note, "  ")}` : head);
+      }
+      return groups;
+    }
+
+    function formatReview() {
+      const groups = reviewGroups();
+      const blocks = [];
+      const overall = overallNote.trim();
+      if (overall) blocks.push(`## ${reviewText.overall}\n${quote(overall, "")}`);
+      for (const key of ["revise", "drop", "approve", "notes"]) {
+        const items = groups[key];
+        if (items.length) blocks.push(`## ${reviewText[key]}${reviewText.countOpen}${items.length}${reviewText.countClose}\n${items.join("\n")}`);
+      }
+      if (!blocks.length) return "";
+      if (oneLine(reviewText.title)) blocks.unshift(`# ${oneLine(reviewText.title)}`);
+      return blocks.join("\n\n");
+    }
+
+    function formatReviewCounts() {
+      const groups = reviewGroups();
+      const parts = ["approve", "revise", "drop"]
+        .filter((key) => groups[key].length)
+        .map((key) => `${reviewText[key]} ${groups[key].length}`);
+      if (groups.notes.length) parts.push(`${reviewText.noteCount} ${groups.notes.length}`);
+      if (overallNote.trim()) parts.push(reviewText.overallSet);
+      if (!parts.length) return "";
+      const pending = cards.length - groups.approve.length - groups.revise.length - groups.drop.length;
+      if (pending > 0) parts.push(`${reviewText.pending} ${pending}`);
+      return parts.join(" · ");
+    }
+
     function formatSummary() {
+      if (isReview) return formatReview();
       const liked = [];
       const skipped = [];
       const selected = [];
@@ -242,6 +304,9 @@
       card.classList.toggle("is-liked", st === "like");
       card.classList.toggle("is-skipped", st === "skip");
       card.classList.toggle("is-selected", st === "select");
+      card.classList.toggle("is-approved", st === "approve");
+      card.classList.toggle("is-revised", st === "revise");
+      card.classList.toggle("is-dropped", st === "drop");
       card.classList.toggle("is-human-locked", author === "human");
       card.classList.toggle("is-agent-proposed", author === "agent");
       if (author === "none") {
@@ -341,6 +406,7 @@
         mode,
         activeFilter,
         summary: formatSummary(),
+        ...(isReview ? { overallNote: overallNote.trim() } : {}),
         options: cards.map((c) => {
           const id = c.dataset.optId || "";
           return {
@@ -363,7 +429,7 @@
       if (!card) {
         return { ok: false, blocked: false, error: "unknown_option", optionId: id, availableIds: cards.map((c) => c.dataset.optId || "") };
       }
-      const allowed = mode === "triage" ? ["like", "skip", "clear"] : ["select", "clear"];
+      const allowed = decisions;
       const hasDecision = args && args.decision !== undefined && args.decision !== null && args.decision !== "";
       const decision = hasDecision ? String(args.decision) : undefined;
       if (decision !== undefined && !allowed.includes(decision)) {
@@ -445,7 +511,7 @@
     function renderSummary() {
       const text = formatSummary();
       if (sumEl) {
-        sumEl.textContent = text || emptyText;
+        sumEl.textContent = (isReview ? formatReviewCounts() : text) || emptyText;
         sumEl.classList.toggle("is-empty", !text);
       }
       if (clearBtn) {
@@ -489,9 +555,7 @@
         const act = btn.dataset.dlgAct;
         const on = st === act;
         btn.setAttribute("aria-pressed", on ? "true" : "false");
-        btn.classList.toggle("is-active-like", on && act === "like");
-        btn.classList.toggle("is-active-skip", on && act === "skip");
-        btn.classList.toggle("is-active-select", on && act === "select");
+        btn.classList.toggle(`is-active-${act}`, on);
       });
       if (dialogState.noteEl) {
         const val = notes.get(id) || "";
@@ -606,10 +670,20 @@
       });
     });
 
+    if (overallEl) {
+      overallEl.addEventListener("input", () => {
+        overallNote = overallEl.value;
+        renderSummary();
+        emitPickerEvent("ib:picker-change", { source: "human", overallNote: overallNote.trim() });
+      });
+    }
+
     if (clearBtn) {
       clearBtn.addEventListener("click", () => {
         state.clear();
         notes.clear();
+        overallNote = "";
+        if (overallEl) overallEl.value = "";
         humanTouched.clear();
         agentProposed.clear();
         cards.forEach(syncCardDom);
@@ -677,6 +751,7 @@
 
     root.__ibPicker = {
       mode,
+      decisions,
       getState: getStateSnapshot,
       propose: proposeFromAgent,
       setFilter,

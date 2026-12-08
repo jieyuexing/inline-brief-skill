@@ -507,12 +507,17 @@ details.ib-fold pre {
   gap: 10px;
 }
 
+/* Title above note: the picker has no card padding, so a right-aligned note would sit on the frame edge. */
 .ib-pick-top {
   display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 6px 10px;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+}
+
+.ib-pick-top > * {
+  max-width: 100%;
+  overflow-wrap: anywhere;
 }
 
 .ib-pick-filters {
@@ -576,9 +581,25 @@ details.ib-fold pre {
 }
 
 .ib-opt.is-liked,
-.ib-opt.is-selected {
+.ib-opt.is-selected,
+.ib-opt.is-approved {
   border-color: var(--success);
   box-shadow: 0 0 0 1px var(--success);
+}
+
+.ib-opt.is-revised {
+  border-color: var(--warning);
+  box-shadow: 0 0 0 1px var(--warning);
+}
+
+/* Dropped cards fade their content but keep the comment and buttons readable. */
+.ib-opt.is-dropped {
+  border-color: var(--destructive);
+}
+
+.ib-opt.is-dropped .ib-pick-media,
+.ib-opt.is-dropped .ib-pick-desc {
+  opacity: 0.4;
 }
 
 .ib-opt.is-skipped {
@@ -801,6 +822,18 @@ details.ib-fold pre {
   border-color: var(--ring, var(--info));
 }
 
+textarea.ib-pick-note {
+  display: block;
+  resize: vertical;
+  line-height: 1.4;
+}
+
+.ib-pick-overall {
+  background: var(--card);
+  padding: 8px 10px;
+  font-size: 12px;
+}
+
 .ib-pick-actions {
   padding-top: 6px;
   display: flex;
@@ -809,6 +842,8 @@ details.ib-fold pre {
 
 .ib-pick-btn {
   flex: 1;
+  min-width: 0;
+  white-space: nowrap;
   appearance: none;
   border: 1px solid var(--border);
   background: var(--secondary);
@@ -825,15 +860,30 @@ details.ib-fold pre {
   border-color: var(--ring, var(--info));
 }
 
+/* Three review buttons must fit a 3-column card at 728px. */
+.ib-picker[data-mode="review"] .ib-pick-actions .ib-pick-btn {
+  padding-left: 3px;
+  padding-right: 3px;
+}
+
 .ib-opt.is-liked .ib-pick-btn-like,
-.ib-opt.is-selected .ib-pick-btn-select {
+.ib-opt.is-selected .ib-pick-btn-select,
+.ib-opt.is-approved .ib-pick-btn-approve {
   background: var(--success);
   border-color: var(--success);
   color: var(--card);
   font-weight: 700;
 }
 
-.ib-opt.is-skipped .ib-pick-btn-skip {
+.ib-opt.is-revised .ib-pick-btn-revise {
+  background: var(--warning);
+  border-color: var(--warning);
+  color: var(--card);
+  font-weight: 700;
+}
+
+.ib-opt.is-skipped .ib-pick-btn-skip,
+.ib-opt.is-dropped .ib-pick-btn-drop {
   background: var(--destructive);
   border-color: var(--destructive);
   color: var(--card);
@@ -1013,6 +1063,10 @@ details.ib-fold pre {
   flex: 1 1 220px;
 }
 
+.ib-picker[data-mode="review"] .ib-pick-dlg-controls {
+  align-items: flex-end;
+}
+
 .ib-pick-dlg-btns {
   display: inline-flex;
   gap: 6px;
@@ -1025,14 +1079,23 @@ details.ib-fold pre {
 }
 
 .ib-pick-dlg-btns .ib-pick-btn.is-active-like,
-.ib-pick-dlg-btns .ib-pick-btn.is-active-select {
+.ib-pick-dlg-btns .ib-pick-btn.is-active-select,
+.ib-pick-dlg-btns .ib-pick-btn.is-active-approve {
   background: var(--success);
   border-color: var(--success);
   color: var(--card);
   font-weight: 700;
 }
 
-.ib-pick-dlg-btns .ib-pick-btn.is-active-skip {
+.ib-pick-dlg-btns .ib-pick-btn.is-active-revise {
+  background: var(--warning);
+  border-color: var(--warning);
+  color: var(--card);
+  font-weight: 700;
+}
+
+.ib-pick-dlg-btns .ib-pick-btn.is-active-skip,
+.ib-pick-dlg-btns .ib-pick-btn.is-active-drop {
   background: var(--destructive);
   border-color: var(--destructive);
   color: var(--card);
@@ -1323,7 +1386,7 @@ gh run list --branch main --limit 50 --json durationMs</code></pre>
   });
 
   document.addEventListener("click", (e) => {
-    if (e.target && e.target.closest && e.target.closest(".ib-stepper-btns, .ib-pick-actions, .ib-pick-filters, .ib-pick-bar-btns, .ib-pick-note-wrap, .ib-pick-zoom, .ib-pick-preview, .ib-pick-dialog, .ib-pick-fallback, .ib-theme-toggle")) return;
+    if (e.target && e.target.closest && e.target.closest(".ib-stepper-btns, .ib-pick-actions, .ib-pick-filters, .ib-pick-bar-btns, .ib-pick-note-wrap, .ib-pick-overall-wrap, .ib-pick-zoom, .ib-pick-preview, .ib-pick-dialog, .ib-pick-fallback, .ib-theme-toggle")) return;
     const el = e.target && e.target.closest ? e.target.closest("[data-focus]") : null;
     if (!el) return;
     const keys = parseKeys(el.getAttribute("data-focus"));
@@ -1421,8 +1484,11 @@ gh run list --branch main --limit 50 --json durationMs</code></pre>
   });
 
   // Interactive visual picker widgets (isolated per-instance state)
+  const MODE_ACTS = { triage: ["like", "skip"], multi: ["select"], single: ["select"], review: ["approve", "revise", "drop"] };
   document.querySelectorAll(".ib-picker").forEach((root) => {
-    const mode = root.dataset.mode || "triage";
+    const mode = MODE_ACTS[root.dataset.mode] ? root.dataset.mode : "triage";
+    const decisions = MODE_ACTS[mode].concat("clear");
+    const isReview = mode === "review";
     const cards = Array.from(root.querySelectorAll(".ib-opt"));
     if (!cards.length) return;
     const pills = Array.from(root.querySelectorAll(".ib-pick-pill"));
@@ -1431,6 +1497,14 @@ gh run list --branch main --limit 50 --json durationMs</code></pre>
     const clearBtn = root.querySelector("[data-pick-clear]");
     const fallbackEl = root.querySelector(".ib-pick-fallback");
     const dialog = root.querySelector(".ib-pick-dialog");
+    const overallEl = root.querySelector("[data-pick-overall]");
+    let overallNote = "";
+    let reviewText = {};
+    try {
+      reviewText = JSON.parse(root.dataset.reviewText || "{}");
+    } catch {
+      reviewText = {};
+    }
     const state = new Map();
     const notes = new Map();
     const humanTouched = new Set();
@@ -1459,7 +1533,58 @@ gh run list --branch main --limit 50 --json durationMs</code></pre>
       return note ? `${base}${noteOpen}${note}${noteClose}` : base;
     }
 
+    // Review mode copies a Markdown review sheet; every note line is quoted so it cannot forge a heading or list item.
+    const oneLine = (s) => String(s || "").replace(/\s+/g, " ").trim();
+    const quote = (text, indent) =>
+      text
+        .replace(/\r\n?/g, "\n")
+        .split("\n")
+        .map((l) => (l.trimEnd() ? `${indent}> ${l.trimEnd()}` : `${indent}>`))
+        .join("\n");
+
+    function reviewGroups() {
+      const groups = { revise: [], drop: [], approve: [], notes: [] };
+      for (const c of cards) {
+        const id = c.dataset.optId || "";
+        const note = (notes.get(id) || "").trim();
+        const key = state.get(id) || (note ? "notes" : null);
+        if (!key) continue;
+        const title = oneLine(c.dataset.optTitle);
+        const head = `- ${title ? `${oneLine(id)} ${title}` : oneLine(id)}`;
+        groups[key].push(note ? `${head}\n${quote(note, "  ")}` : head);
+      }
+      return groups;
+    }
+
+    function formatReview() {
+      const groups = reviewGroups();
+      const blocks = [];
+      const overall = overallNote.trim();
+      if (overall) blocks.push(`## ${reviewText.overall}\n${quote(overall, "")}`);
+      for (const key of ["revise", "drop", "approve", "notes"]) {
+        const items = groups[key];
+        if (items.length) blocks.push(`## ${reviewText[key]}${reviewText.countOpen}${items.length}${reviewText.countClose}\n${items.join("\n")}`);
+      }
+      if (!blocks.length) return "";
+      if (oneLine(reviewText.title)) blocks.unshift(`# ${oneLine(reviewText.title)}`);
+      return blocks.join("\n\n");
+    }
+
+    function formatReviewCounts() {
+      const groups = reviewGroups();
+      const parts = ["approve", "revise", "drop"]
+        .filter((key) => groups[key].length)
+        .map((key) => `${reviewText[key]} ${groups[key].length}`);
+      if (groups.notes.length) parts.push(`${reviewText.noteCount} ${groups.notes.length}`);
+      if (overallNote.trim()) parts.push(reviewText.overallSet);
+      if (!parts.length) return "";
+      const pending = cards.length - groups.approve.length - groups.revise.length - groups.drop.length;
+      if (pending > 0) parts.push(`${reviewText.pending} ${pending}`);
+      return parts.join(" · ");
+    }
+
     function formatSummary() {
+      if (isReview) return formatReview();
       const liked = [];
       const skipped = [];
       const selected = [];
@@ -1504,6 +1629,9 @@ gh run list --branch main --limit 50 --json durationMs</code></pre>
       card.classList.toggle("is-liked", st === "like");
       card.classList.toggle("is-skipped", st === "skip");
       card.classList.toggle("is-selected", st === "select");
+      card.classList.toggle("is-approved", st === "approve");
+      card.classList.toggle("is-revised", st === "revise");
+      card.classList.toggle("is-dropped", st === "drop");
       card.classList.toggle("is-human-locked", author === "human");
       card.classList.toggle("is-agent-proposed", author === "agent");
       if (author === "none") {
@@ -1603,6 +1731,7 @@ gh run list --branch main --limit 50 --json durationMs</code></pre>
         mode,
         activeFilter,
         summary: formatSummary(),
+        ...(isReview ? { overallNote: overallNote.trim() } : {}),
         options: cards.map((c) => {
           const id = c.dataset.optId || "";
           return {
@@ -1625,7 +1754,7 @@ gh run list --branch main --limit 50 --json durationMs</code></pre>
       if (!card) {
         return { ok: false, blocked: false, error: "unknown_option", optionId: id, availableIds: cards.map((c) => c.dataset.optId || "") };
       }
-      const allowed = mode === "triage" ? ["like", "skip", "clear"] : ["select", "clear"];
+      const allowed = decisions;
       const hasDecision = args && args.decision !== undefined && args.decision !== null && args.decision !== "";
       const decision = hasDecision ? String(args.decision) : undefined;
       if (decision !== undefined && !allowed.includes(decision)) {
@@ -1707,7 +1836,7 @@ gh run list --branch main --limit 50 --json durationMs</code></pre>
     function renderSummary() {
       const text = formatSummary();
       if (sumEl) {
-        sumEl.textContent = text || emptyText;
+        sumEl.textContent = (isReview ? formatReviewCounts() : text) || emptyText;
         sumEl.classList.toggle("is-empty", !text);
       }
       if (clearBtn) {
@@ -1751,9 +1880,7 @@ gh run list --branch main --limit 50 --json durationMs</code></pre>
         const act = btn.dataset.dlgAct;
         const on = st === act;
         btn.setAttribute("aria-pressed", on ? "true" : "false");
-        btn.classList.toggle("is-active-like", on && act === "like");
-        btn.classList.toggle("is-active-skip", on && act === "skip");
-        btn.classList.toggle("is-active-select", on && act === "select");
+        btn.classList.toggle(`is-active-${act}`, on);
       });
       if (dialogState.noteEl) {
         const val = notes.get(id) || "";
@@ -1868,10 +1995,20 @@ gh run list --branch main --limit 50 --json durationMs</code></pre>
       });
     });
 
+    if (overallEl) {
+      overallEl.addEventListener("input", () => {
+        overallNote = overallEl.value;
+        renderSummary();
+        emitPickerEvent("ib:picker-change", { source: "human", overallNote: overallNote.trim() });
+      });
+    }
+
     if (clearBtn) {
       clearBtn.addEventListener("click", () => {
         state.clear();
         notes.clear();
+        overallNote = "";
+        if (overallEl) overallEl.value = "";
         humanTouched.clear();
         agentProposed.clear();
         cards.forEach(syncCardDom);
@@ -1939,6 +2076,7 @@ gh run list --branch main --limit 50 --json durationMs</code></pre>
 
     root.__ibPicker = {
       mode,
+      decisions,
       getState: getStateSnapshot,
       propose: proposeFromAgent,
       setFilter,
