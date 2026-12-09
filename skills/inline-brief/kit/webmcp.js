@@ -29,7 +29,7 @@
   const pickerIndexProp = multiPicker
     ? { pickerIndex: { type: "integer", description: `Zero-based picker index (0..${pickers.length - 1}, default 0)` } }
     : {};
-  // Union of every picker's decisions (runtime.js owns the per-mode lists), with "clear" last.
+  // Union of every picker's decisions (kit/runtime/picker.js owns the per-mode lists), with "clear" last.
   const decisionEnum = [...new Set(pickers.flatMap((p) => p.decisions.filter((d) => d !== "clear"))), "clear"];
 
   const wrapJson = (payload) => ({

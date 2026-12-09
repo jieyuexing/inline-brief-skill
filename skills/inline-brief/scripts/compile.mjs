@@ -23,8 +23,17 @@ const RUNTIME_FILES = [
   "theme.js",
 ];
 
-export function assembleRuntime() {
-  const parts = RUNTIME_FILES.map((file) => readFileSync(resolve(RUNTIME_DIR, file), "utf8").trim());
+export function assembleRuntime(options) {
+  const files = options
+    ? [
+        ...(options.hasStepper || options.hasPicker ? ["behaviors.js"] : []),
+        "focus.js",
+        ...(options.hasStepper ? ["stepper.js"] : []),
+        ...(options.hasPicker ? ["picker-format.js", "picker-dialog.js", "picker.js"] : []),
+        ...(options.standalone ? ["theme.js"] : []),
+      ]
+    : RUNTIME_FILES;
+  const parts = files.map((file) => readFileSync(resolve(RUNTIME_DIR, file), "utf8").trim());
   return `(() => {\n${parts.join("\n\n")}\n})();\n`;
 }
 
@@ -765,6 +774,7 @@ function renderStepper(attrs, body, offset, src, ctx, bodyOffset = offset) {
     ctx.errors.push(`line ${lineAt(src, offset)} <ib-stepper>: must contain at least one <ib-stage>`);
     return "";
   }
+  ctx.hasStepper = true;
   for (const st of stages) {
     const keys = parseFocusKeys(st.attrs.focus);
     if (keys.length) {
@@ -898,6 +908,7 @@ function renderPicker(attrs, body, offset, src, ctx, bodyOffset = offset) {
     ctx.errors.push(`line ${line} <ib-picker>: needs at least 2 <ib-option> (found ${options.length})`);
     return "";
   }
+  ctx.hasPicker = true;
   ctx.stats.figures += 1;
   ctx.stats.interactive += 1;
 
@@ -1725,6 +1736,8 @@ export function compileSource(rawSrc, options = {}) {
     baseDir: options.baseDir || null,
     lang: "en",
     inlinedImageBytes: 0,
+    hasStepper: false,
+    hasPicker: false,
     stats: {
       srcLines: src.split("\n").length,
       figures: 0,
@@ -1881,14 +1894,18 @@ export function compileSource(rawSrc, options = {}) {
     );
   }
 
+  const hasStepper = Boolean(ctx.hasStepper);
+  const hasPicker = Boolean(ctx.hasPicker);
   delete ctx.stageFocusChecks;
   delete ctx.baseDir;
   delete ctx.lang;
   delete ctx.inlinedImageBytes;
+  delete ctx.hasStepper;
+  delete ctx.hasPicker;
 
   const baseCss = readFileSync(resolve(KIT_DIR, "base.css"), "utf8");
   const standaloneCss = standalone ? readFileSync(resolve(KIT_DIR, "standalone.css"), "utf8") : "";
-  const runtimeJs = assembleRuntime();
+  const runtimeJs = assembleRuntime({ hasStepper, hasPicker, standalone });
   const webmcpJs = webmcp ? readFileSync(resolve(KIT_DIR, "webmcp.js"), "utf8") : "";
   const htmlThemeAttr = standalone && theme !== "auto" && VALID_THEMES.has(theme) ? ` data-theme="${theme}"` : "";
   const isZh = /^zh\b/i.test(lang);

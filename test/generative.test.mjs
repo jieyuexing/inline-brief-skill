@@ -506,7 +506,7 @@ test("generative I2: hostile attribute and label text never changes page structu
 });
 
 // ---------------------------------------------------------------------------
-// I3: runtime on random pages. Contract: kit/runtime.js delegated mouseover /
+// I3: runtime on random pages. Contract: kit/runtime/ delegated mouseover /
 // mouseout / click handlers (hover previews, click pins, leaving restores the
 // pinned state) and per-instance stepper state.
 // ---------------------------------------------------------------------------

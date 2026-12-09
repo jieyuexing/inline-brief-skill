@@ -298,3 +298,27 @@ test("runtime boundary & isolation: media-less picker, multiple pickers, and mul
   assert.equal(pickers[0].__ibPicker.getState().summary, "Selected: X First");
   assert.equal(pickers[1].__ibPicker.getState().summary, "Selected: M1 One");
 });
+
+test("selective runtime assembly: non-picker/non-stepper/non-standalone pages omit unused runtime modules", () => {
+  const scriptOf = (html) => (html.match(/<script>([\s\S]*?)<\/script>/) || ["", ""])[1];
+
+  const plainRes = compileSource(`<ib-page title="Plain" lang="en"><ib-kpis><ib-kpi label="A" value="1"/></ib-kpis></ib-page>`);
+  assert.deepEqual(plainRes.errors, []);
+  const plainJs = scriptOf(plainRes.html);
+  assert.equal(plainJs.includes("__ibPicker"), false, "plain page omits picker runtime");
+  assert.equal(plainJs.includes(".ib-stage-data"), false, "plain page omits stepper runtime");
+  assert.equal(plainJs.includes("createRovingGroup"), false, "plain page omits behaviors primitive");
+  assert.equal(plainJs.includes('[data-act="theme"]'), false, "non-standalone page omits theme toggle");
+
+  const stepRes = compileSource(`<ib-page title="Step" lang="en"><ib-stepper title="S"><ib-stage title="1">A</ib-stage></ib-stepper></ib-page>`);
+  assert.deepEqual(stepRes.errors, []);
+  const stepJs = scriptOf(stepRes.html);
+  assert.equal(stepJs.includes("createRovingGroup"), true, "stepper page includes behaviors primitive");
+  assert.equal(stepJs.includes("__ibPicker"), false, "stepper-only page omits picker runtime");
+
+  const standRes = compileSource(`<ib-page title="Stand" lang="en"><ib-kpis><ib-kpi label="A" value="1"/></ib-kpis></ib-page>`, { standalone: true });
+  assert.deepEqual(standRes.errors, []);
+  const standJs = scriptOf(standRes.html);
+  assert.equal(standJs.includes('[data-act="theme"]'), true, "standalone page includes theme toggle");
+  assert.equal(standJs.includes("__ibPicker"), false, "standalone plain page still omits picker runtime");
+});

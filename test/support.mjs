@@ -1,6 +1,6 @@
 // Zero-dependency helpers for the generative tests: a seeded PRNG, an HTML
 // tokenizer that follows the browser rules the compiled page relies on, and a
-// small DOM good enough to run kit/runtime.js against real compiled output.
+// small DOM good enough to run the assembled kit/runtime/ bundle against real compiled output.
 
 export function mulberry32(seed) {
   let a = seed >>> 0;
@@ -392,7 +392,7 @@ function buildInto(parent, tokens, doc) {
   }
 }
 
-// Build a document from compiled HTML and run kit/runtime.js inside it.
+// Build a document from compiled HTML and run its assembled kit/runtime/ script inside it.
 // Returns helpers to dispatch bubbling events and inspect the page.
 export function loadPage(html, vm) {
   const doc = {

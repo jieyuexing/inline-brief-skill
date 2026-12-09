@@ -425,7 +425,7 @@ test("kit CSS & runtime: focus highlight styles exist, dynamic .ib-ref works, an
     assert.ok(baseCss.includes(sel), `base.css missing ${sel}`);
   }
 
-  // Minimal DOM stub to execute kit/runtime.js
+  // Minimal DOM stub to execute kit/runtime/ bundle
   class FakeClassList {
     constructor(el) { this.el = el; this.set = new Set(); }
     add(...c) { c.forEach((x) => this.set.add(x)); }
