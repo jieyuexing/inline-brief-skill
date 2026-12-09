@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import vm from "node:vm";
-import { compileSource, VERSION } from "../skills/inline-brief/scripts/compile.mjs";
+import { assembleRuntime, compileSource, VERSION } from "../skills/inline-brief/scripts/compile.mjs";
 import { loadPage } from "./support.mjs";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -536,7 +536,7 @@ test("kit CSS & runtime: focus highlight styles exist, dynamic .ib-ref works, an
   const activeTimers = new Map();
   let nextTimerId = 1;
 
-  const runtimeSrc = readFileSync(join(ROOT, "skills/inline-brief/kit/runtime.js"), "utf8");
+  const runtimeSrc = assembleRuntime();
   vm.runInNewContext(runtimeSrc, {
     document: {
       querySelectorAll: (sel) => root.querySelectorAll(sel),
@@ -879,7 +879,7 @@ test("kit runtime: picker filtering, triage/single states, live summary, clear, 
   const triage = makePicker("triage");
   const single = makePicker("single");
   const clipboardWrites = [];
-  const runtimeSrc = readFileSync(join(ROOT, "skills/inline-brief/kit/runtime.js"), "utf8");
+  const runtimeSrc = assembleRuntime();
   vm.runInNewContext(runtimeSrc, {
     document: {
       querySelectorAll: (sel) => root.querySelectorAll(sel),
@@ -1084,7 +1084,7 @@ test("kit runtime: picker notes, zoom compare dialog sync, and clipboard-blocked
   p.children.push(c1.c, c2.c, sum, clear, copy, fallback, dlg);
   root.children.push(p);
 
-  const runtimeSrc = readFileSync(join(ROOT, "skills/inline-brief/kit/runtime.js"), "utf8");
+  const runtimeSrc = assembleRuntime();
   vm.runInNewContext(runtimeSrc, {
     document: {
       querySelectorAll: (sel) => root.querySelectorAll(sel),

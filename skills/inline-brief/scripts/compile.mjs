@@ -12,6 +12,21 @@ import { fileURLToPath } from "node:url";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const KIT_DIR = resolve(__dirname, "../kit");
+const RUNTIME_DIR = resolve(KIT_DIR, "runtime");
+const RUNTIME_FILES = [
+  "behaviors.js",
+  "focus.js",
+  "stepper.js",
+  "picker-format.js",
+  "picker-dialog.js",
+  "picker.js",
+  "theme.js",
+];
+
+export function assembleRuntime() {
+  const parts = RUNTIME_FILES.map((file) => readFileSync(resolve(RUNTIME_DIR, file), "utf8").trim());
+  return `(() => {\n${parts.join("\n\n")}\n})();\n`;
+}
 
 // Single version source for every install path (copied skill directories ship without package.json).
 export const VERSION = "0.4.0";
@@ -1873,7 +1888,7 @@ export function compileSource(rawSrc, options = {}) {
 
   const baseCss = readFileSync(resolve(KIT_DIR, "base.css"), "utf8");
   const standaloneCss = standalone ? readFileSync(resolve(KIT_DIR, "standalone.css"), "utf8") : "";
-  const runtimeJs = readFileSync(resolve(KIT_DIR, "runtime.js"), "utf8");
+  const runtimeJs = assembleRuntime();
   const webmcpJs = webmcp ? readFileSync(resolve(KIT_DIR, "webmcp.js"), "utf8") : "";
   const htmlThemeAttr = standalone && theme !== "auto" && VALID_THEMES.has(theme) ? ` data-theme="${theme}"` : "";
   const isZh = /^zh\b/i.test(lang);

@@ -1328,6 +1328,289 @@ gh run list --branch main --limit 50 --json durationMs</code></pre>
 </div>
 <script>
 (() => {
+/**
+ * Zero-dependency UI behavior primitives inspired by @ui-sdk/core:
+ * - createStore: minimal reactive state container
+ * - createRovingGroup: roving tabindex + arrow/Home/End keyboard navigation
+ * - createFocusRecovery: modal dialog opener tracking + safe focus restoration
+ */
+
+function createStore(initial) {
+  let value = initial;
+  const listeners = new Set();
+
+  return {
+    get() {
+      return value;
+    },
+    set(next) {
+      if (Object.is(value, next)) return;
+      value = next;
+      for (const fn of Array.from(listeners)) fn(value);
+    },
+    update(updater) {
+      this.set(typeof updater === "function" ? updater(value) : updater);
+    },
+    subscribe(fn) {
+      if (typeof fn !== "function") return () => {};
+      listeners.add(fn);
+      return () => listeners.delete(fn);
+    },
+  };
+}
+
+function createRovingGroup(elements, options = {}) {
+  const items = Array.from(elements || []).filter(Boolean);
+  const orientation = options.orientation || "horizontal";
+  const loop = options.loop !== false;
+  const onActivate = typeof options.onActivate === "function" ? options.onActivate : null;
+
+  if (!items.length) {
+    return {
+      getActiveIndex: () => -1,
+      setActive: () => {},
+      sync: () => {},
+      destroy: () => {},
+    };
+  }
+
+  const isDisabled = (el) =>
+    Boolean(
+      el.hidden ||
+        el.disabled ||
+        (typeof el.getAttribute === "function" && el.getAttribute("aria-disabled") === "true")
+    );
+
+  const findInitial = () => {
+    const idx = items.findIndex(
+      (el) =>
+        !isDisabled(el) &&
+        ((el.classList && el.classList.contains("is-active")) ||
+          (typeof el.getAttribute === "function" &&
+            (el.getAttribute("aria-pressed") === "true" || el.getAttribute("tabindex") === "0")))
+    );
+    if (idx >= 0) return idx;
+    const firstEnabled = items.findIndex((el) => !isDisabled(el));
+    return firstEnabled >= 0 ? firstEnabled : 0;
+  };
+
+  let activeIdx = findInitial();
+
+  function applyTabIndex(idx) {
+    activeIdx = idx;
+    items.forEach((el, i) => {
+      if (typeof el.setAttribute === "function") {
+        el.setAttribute("tabindex", i === activeIdx ? "0" : "-1");
+      }
+    });
+  }
+
+  function findNext(startIdx, delta) {
+    const len = items.length;
+    for (let step = 1; step <= len; step++) {
+      const raw = startIdx + delta * step;
+      if (!loop && (raw < 0 || raw >= len)) return -1;
+      const idx = ((raw % len) + len) % len;
+      if (!isDisabled(items[idx])) return idx;
+    }
+    return -1;
+  }
+
+  function findEdge(fromEnd) {
+    const start = fromEnd ? items.length - 1 : 0;
+    const step = fromEnd ? -1 : 1;
+    for (let i = start; i >= 0 && i < items.length; i += step) {
+      if (!isDisabled(items[i])) return i;
+    }
+    return -1;
+  }
+
+  function moveTo(nextIdx) {
+    if (nextIdx < 0 || nextIdx >= items.length) return;
+    applyTabIndex(nextIdx);
+    const el = items[nextIdx];
+    if (typeof el.focus === "function") el.focus();
+  }
+
+  function isEditableNode(node) {
+    if (!node) return false;
+    const tag = String(node.tagName || node.tag || "").toUpperCase();
+    return tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || Boolean(node.isContentEditable);
+  }
+
+  const prevKeys =
+    orientation === "vertical" ? ["ArrowUp"] : orientation === "both" ? ["ArrowLeft", "ArrowUp"] : ["ArrowLeft"];
+  const nextKeys =
+    orientation === "vertical" ? ["ArrowDown"] : orientation === "both" ? ["ArrowRight", "ArrowDown"] : ["ArrowRight"];
+
+  const cleanups = [];
+  items.forEach((el, idx) => {
+    const onFocus = () => {
+      if (!isDisabled(el)) applyTabIndex(idx);
+    };
+    const onKeyDown = (e) => {
+      if (!e || e.isComposing) return;
+      const target = e.target || (typeof document !== "undefined" ? document.activeElement : null);
+      if (isEditableNode(target)) return;
+      const key = e.key;
+      if (!key) return;
+      let nextIdx = -1;
+      if (nextKeys.includes(key)) nextIdx = findNext(idx, 1);
+      else if (prevKeys.includes(key)) nextIdx = findNext(idx, -1);
+      else if (key === "Home") nextIdx = findEdge(false);
+      else if (key === "End") nextIdx = findEdge(true);
+      else if ((key === "Enter" || key === " ") && onActivate) {
+        if (typeof e.preventDefault === "function") e.preventDefault();
+        if (typeof e.stopPropagation === "function") e.stopPropagation();
+        onActivate(el, idx);
+        return;
+      } else {
+        return;
+      }
+      if (typeof e.preventDefault === "function") e.preventDefault();
+      if (typeof e.stopPropagation === "function") e.stopPropagation();
+      if (nextIdx >= 0) moveTo(nextIdx);
+    };
+    if (typeof el.addEventListener === "function") {
+      el.addEventListener("focus", onFocus);
+      el.addEventListener("keydown", onKeyDown);
+      cleanups.push(() => {
+        if (typeof el.removeEventListener === "function") {
+          el.removeEventListener("focus", onFocus);
+          el.removeEventListener("keydown", onKeyDown);
+        }
+      });
+    }
+  });
+
+  applyTabIndex(activeIdx);
+
+  return {
+    getActiveIndex: () => activeIdx,
+    setActive(idx) {
+      if (idx >= 0 && idx < items.length && !isDisabled(items[idx])) applyTabIndex(idx);
+    },
+    sync: () => applyTabIndex(activeIdx),
+    destroy: () => cleanups.forEach((fn) => fn()),
+  };
+}
+
+function createFocusRecovery(dialogEl, options = {}) {
+  const onClose = typeof options.onClose === "function" ? options.onClose : null;
+  let opener = null;
+  let isOpen = false;
+
+  const isFocusableVisible = (el) =>
+    Boolean(el && !el.hidden && !el.disabled && el.isConnected !== false && typeof el.focus === "function");
+
+  function findDialogFocusTarget() {
+    if (!dialogEl) return null;
+    if (typeof dialogEl.querySelector === "function") {
+      const auto = dialogEl.querySelector("[autofocus]");
+      if (isFocusableVisible(auto)) return auto;
+      const prevBtn = dialogEl.querySelector("[data-dlg-prev]");
+      if (isFocusableVisible(prevBtn)) return prevBtn;
+      const closeBtn = dialogEl.querySelector("[data-dlg-close]");
+      if (isFocusableVisible(closeBtn)) return closeBtn;
+    }
+    if (typeof dialogEl.querySelectorAll === "function") {
+      for (const tag of ["button", "input", "textarea", "select"]) {
+        for (const el of dialogEl.querySelectorAll(tag)) {
+          if (isFocusableVisible(el)) return el;
+        }
+      }
+    }
+    return null;
+  }
+
+  function ensureDialogFocus() {
+    if (!dialogEl) return;
+    const active = typeof document !== "undefined" ? document.activeElement : null;
+    let cur = active;
+    while (cur) {
+      if (cur === dialogEl) return;
+      cur = cur.parentNode || cur.parent || null;
+    }
+    const target = findDialogFocusTarget();
+    if (target) {
+      target.focus();
+      return;
+    }
+    if (typeof dialogEl.focus === "function") dialogEl.focus();
+  }
+
+  function handleClosed() {
+    if (!isOpen && !opener) return;
+    isOpen = false;
+    const target = opener;
+    opener = null;
+    if (onClose) onClose();
+    if (isFocusableVisible(target)) {
+      target.focus();
+    }
+  }
+
+  function open(triggerEl) {
+    if (!dialogEl) return;
+    if (!isOpen && !dialogEl.open) {
+      const active = typeof document !== "undefined" ? document.activeElement : null;
+      const body = typeof document !== "undefined" ? document.body : null;
+      opener = triggerEl || (active && active !== body ? active : null);
+      isOpen = true;
+    }
+    if (!dialogEl.open) {
+      if (typeof dialogEl.showModal === "function") dialogEl.showModal();
+      else {
+        dialogEl.open = true;
+        if (typeof dialogEl.setAttribute === "function") dialogEl.setAttribute("open", "");
+      }
+      ensureDialogFocus();
+    }
+  }
+
+  function close() {
+    if (!dialogEl) return;
+    if (dialogEl.open) {
+      if (typeof dialogEl.close === "function") dialogEl.close();
+      else {
+        dialogEl.open = false;
+        if (typeof dialogEl.removeAttribute === "function") dialogEl.removeAttribute("open");
+      }
+    }
+    handleClosed();
+  }
+
+  if (dialogEl && typeof dialogEl.addEventListener === "function") {
+    dialogEl.addEventListener("close", handleClosed);
+    dialogEl.addEventListener("cancel", (e) => {
+      if (typeof e.preventDefault === "function") e.preventDefault();
+      close();
+    });
+    dialogEl.addEventListener("click", (e) => {
+      if (e && e.target === dialogEl) close();
+    });
+    dialogEl.addEventListener("keydown", (e) => {
+      if (!e || e.isComposing) return;
+      if (e.key === "Escape" && (dialogEl.open || isOpen)) {
+        if (typeof e.preventDefault === "function") e.preventDefault();
+        close();
+      }
+    });
+  }
+
+  return {
+    open,
+    close,
+    getOpener: () => opener,
+    isOpen: () => isOpen || Boolean(dialogEl && dialogEl.open),
+  };
+}
+
+/**
+ * Delegated [data-focus] hover/click cross-highlighting and shared stepper coordinator.
+ */
+
+const focusCtrl = (() => {
   const focusables = () => Array.from(document.querySelectorAll("[data-focus]"));
   let userPinnedKeys = null;
   let activeStepper = null;
@@ -1368,6 +1651,9 @@ gh run list --branch main --limit 50 --json durationMs</code></pre>
     }
   }
 
+  const CLICK_IGNORE =
+    ".ib-stepper-btns, .ib-pick-actions, .ib-pick-filters, .ib-pick-bar-btns, .ib-pick-note-wrap, .ib-pick-overall-wrap, .ib-pick-zoom, .ib-pick-preview, .ib-pick-dialog, .ib-pick-fallback, .ib-theme-toggle";
+
   // Delegated hover & click cross-highlighting (keeps dynamic .ib-ref elements active)
   document.addEventListener("mouseover", (e) => {
     const el = e.target && e.target.closest ? e.target.closest("[data-focus]") : null;
@@ -1390,7 +1676,7 @@ gh run list --branch main --limit 50 --json durationMs</code></pre>
   });
 
   document.addEventListener("click", (e) => {
-    if (e.target && e.target.closest && e.target.closest(".ib-stepper-btns, .ib-pick-actions, .ib-pick-filters, .ib-pick-bar-btns, .ib-pick-note-wrap, .ib-pick-overall-wrap, .ib-pick-zoom, .ib-pick-preview, .ib-pick-dialog, .ib-pick-fallback, .ib-theme-toggle")) return;
+    if (e.target && e.target.closest && e.target.closest(CLICK_IGNORE)) return;
     const el = e.target && e.target.closest ? e.target.closest("[data-focus]") : null;
     if (!el) return;
     const keys = parseKeys(el.getAttribute("data-focus"));
@@ -1403,7 +1689,34 @@ gh run list --branch main --limit 50 --json durationMs</code></pre>
     applyFocus(currentPinnedKeys());
   });
 
-  // Stepper widgets (isolated per-instance state)
+  return {
+    parseKeys,
+    applyFocus,
+    currentPinnedKeys,
+    stopOtherPlayers,
+    registerStepper(s) {
+      steppers.push(s);
+    },
+    setActiveStepper(s) {
+      activeStepper = s;
+      userPinnedKeys = null;
+      applyFocus(currentPinnedKeys());
+    },
+    clearStepperIfActive(s) {
+      if (activeStepper === s) {
+        activeStepper = null;
+        userPinnedKeys = null;
+      }
+      applyFocus(currentPinnedKeys());
+    },
+  };
+})();
+
+/**
+ * Interactive stepper widgets (isolated per-instance state, coordinated via focusCtrl).
+ */
+
+(() => {
   document.querySelectorAll(".ib-stepper").forEach((root) => {
     const stages = Array.from(root.querySelectorAll(".ib-stage-data"));
     if (!stages.length) return;
@@ -1415,13 +1728,15 @@ gh run list --branch main --limit 50 --json durationMs</code></pre>
     const playBtn = root.querySelector('[data-act="play"]');
     const resetBtn = root.querySelector('[data-act="reset"]');
 
+    const dotsRoving = createRovingGroup(dots, { orientation: "horizontal", loop: true });
+
     const state = {
       idx: 0,
       timer: null,
       pinnedKeys: null,
       stopPlay,
     };
-    steppers.push(state);
+    focusCtrl.registerStepper(state);
 
     function stopPlay() {
       if (state.timer) {
@@ -1440,32 +1755,37 @@ gh run list --branch main --limit 50 --json durationMs</code></pre>
       if (titleEl) titleEl.textContent = `${state.idx + 1}/${stages.length} · ${st.dataset.title || ""}`;
       if (bodyEl) bodyEl.innerHTML = st.innerHTML;
       dots.forEach((d, i) => d.classList.toggle("is-active", i === state.idx));
+      dotsRoving.setActive(state.idx);
       if (syncFocus) {
-        const keys = parseKeys(st.dataset.stageFocus);
+        const keys = focusCtrl.parseKeys(st.dataset.stageFocus);
         state.pinnedKeys = keys.length ? keys : null;
-        activeStepper = state;
-        userPinnedKeys = null;
-        applyFocus(currentPinnedKeys());
+        focusCtrl.setActiveStepper(state);
       }
     }
 
     dots.forEach((d, i) =>
       d.addEventListener("click", () => {
-        stopOtherPlayers(null);
+        focusCtrl.stopOtherPlayers(null);
         show(i, true);
       })
     );
-    if (prevBtn) prevBtn.addEventListener("click", () => { stopOtherPlayers(null); show(state.idx - 1, true); });
-    if (nextBtn) nextBtn.addEventListener("click", () => { stopOtherPlayers(null); show(state.idx + 1, true); });
+    if (prevBtn) {
+      prevBtn.addEventListener("click", () => {
+        focusCtrl.stopOtherPlayers(null);
+        show(state.idx - 1, true);
+      });
+    }
+    if (nextBtn) {
+      nextBtn.addEventListener("click", () => {
+        focusCtrl.stopOtherPlayers(null);
+        show(state.idx + 1, true);
+      });
+    }
     if (resetBtn) {
       resetBtn.addEventListener("click", () => {
         stopPlay();
         state.pinnedKeys = null;
-        if (activeStepper === state) {
-          activeStepper = null;
-          userPinnedKeys = null;
-        }
-        applyFocus(currentPinnedKeys());
+        focusCtrl.clearStepperIfActive(state);
         show(0, false);
       });
     }
@@ -1475,7 +1795,7 @@ gh run list --branch main --limit 50 --json durationMs</code></pre>
           stopPlay();
           return;
         }
-        stopOtherPlayers(state);
+        focusCtrl.stopOtherPlayers(state);
         playBtn.setAttribute("aria-pressed", "true");
         playBtn.textContent = "❚❚ Pause";
         show(state.idx, true);
@@ -1486,15 +1806,314 @@ gh run list --branch main --limit 50 --json durationMs</code></pre>
     // Initialize first stage text without dimming overview on initial render
     show(0, false);
   });
+})();
 
-  // Interactive visual picker widgets (isolated per-instance state)
-  const MODE_ACTS = { triage: ["like", "skip"], multi: ["select"], single: ["select"], review: ["approve", "revise", "drop"] };
+/**
+ * Pure formatting and clipboard helpers for <ib-picker>.
+ */
+
+function createPickerFormatter(root, cards, state, notes, cfg) {
+  const {
+    mode,
+    isReview,
+    reviewText,
+    likePrefix,
+    skipPrefix,
+    selectPrefix,
+    notePrefix,
+    noteOpen,
+    noteClose,
+    itemSep,
+    groupSep,
+    getOverallNote,
+  } = cfg;
+
+  const oneLine = (s) => String(s || "").replace(/\s+/g, " ").trim();
+  const quote = (text, indent) =>
+    text
+      .replace(/\r\n?/g, "\n")
+      .split("\n")
+      .map((l) => (l.trimEnd() ? `${indent}> ${l.trimEnd()}` : `${indent}>`))
+      .join("\n");
+
+  function formatLabel(card) {
+    const id = card.dataset.optId || "";
+    const title = card.dataset.optTitle || "";
+    const base = title ? `${id} ${title}` : id;
+    const note = (notes.get(id) || "").trim();
+    return note ? `${base}${noteOpen}${note}${noteClose}` : base;
+  }
+
+  function reviewGroups() {
+    const groups = { revise: [], drop: [], approve: [], notes: [] };
+    for (const c of cards) {
+      const id = c.dataset.optId || "";
+      const note = (notes.get(id) || "").trim();
+      const key = state.get(id) || (note ? "notes" : null);
+      if (!key) continue;
+      const title = oneLine(c.dataset.optTitle);
+      const head = `- ${title ? `${oneLine(id)} ${title}` : oneLine(id)}`;
+      groups[key].push(note ? `${head}\n${quote(note, "  ")}` : head);
+    }
+    return groups;
+  }
+
+  function formatReview() {
+    const groups = reviewGroups();
+    const blocks = [];
+    const overall = getOverallNote().trim();
+    if (overall) blocks.push(`## ${reviewText.overall}\n${quote(overall, "")}`);
+    for (const key of ["revise", "drop", "approve", "notes"]) {
+      const items = groups[key];
+      if (items.length) {
+        blocks.push(
+          `## ${reviewText[key]}${reviewText.countOpen}${items.length}${reviewText.countClose}\n${items.join("\n")}`
+        );
+      }
+    }
+    if (!blocks.length) return "";
+    if (oneLine(reviewText.title)) blocks.unshift(`# ${oneLine(reviewText.title)}`);
+    return blocks.join("\n\n");
+  }
+
+  function formatReviewCounts() {
+    const groups = reviewGroups();
+    const parts = ["approve", "revise", "drop"]
+      .filter((key) => groups[key].length)
+      .map((key) => `${reviewText[key]} ${groups[key].length}`);
+    if (groups.notes.length) parts.push(`${reviewText.noteCount} ${groups.notes.length}`);
+    if (getOverallNote().trim()) parts.push(reviewText.overallSet);
+    if (!parts.length) return "";
+    const pending = cards.length - groups.approve.length - groups.revise.length - groups.drop.length;
+    if (pending > 0) parts.push(`${reviewText.pending} ${pending}`);
+    return parts.join(" · ");
+  }
+
+  function formatSummary() {
+    if (isReview) return formatReview();
+    const liked = [];
+    const skipped = [];
+    const selected = [];
+    const standaloneNotes = [];
+    for (const c of cards) {
+      const id = c.dataset.optId || "";
+      const st = state.get(id);
+      const note = (notes.get(id) || "").trim();
+      if (st === "like") liked.push(formatLabel(c));
+      else if (st === "skip") skipped.push(formatLabel(c));
+      else if (st === "select") selected.push(formatLabel(c));
+      else if (note) standaloneNotes.push(formatLabel(c));
+    }
+    const parts = [];
+    if (mode === "triage") {
+      if (liked.length) parts.push(`${likePrefix}${liked.join(itemSep)}`);
+      if (skipped.length) parts.push(`${skipPrefix}${skipped.join(itemSep)}`);
+    } else if (selected.length) {
+      parts.push(`${selectPrefix}${selected.join(itemSep)}`);
+    }
+    if (standaloneNotes.length) {
+      parts.push(`${notePrefix}${standaloneNotes.join(itemSep)}`);
+    }
+    return parts.join(groupSep);
+  }
+
+  return {
+    formatSummary,
+    formatDisplaySummary() {
+      const text = formatSummary();
+      return { text, display: isReview ? formatReviewCounts() : text };
+    },
+  };
+}
+
+async function copyPickerText(text) {
+  if (typeof navigator !== "undefined" && navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
+    try {
+      await navigator.clipboard.writeText(text);
+      return true;
+    } catch {
+      // Fall through to execCommand fallback
+    }
+  }
+  if (typeof document.createElement === "function" && typeof document.execCommand === "function" && document.body) {
+    try {
+      const ta = document.createElement("textarea");
+      ta.value = text;
+      ta.setAttribute("readonly", "");
+      ta.style.position = "fixed";
+      ta.style.opacity = "0";
+      document.body.appendChild(ta);
+      ta.select();
+      const ok = Boolean(document.execCommand("copy"));
+      document.body.removeChild(ta);
+      return ok;
+    } catch {
+      return false;
+    }
+  }
+  return false;
+}
+
+/**
+ * Zoom & A/B compare <dialog> controller for <ib-picker>.
+ */
+
+function createPickerDialog(dialog, cards, opts) {
+  const { state, notes, applyAction, setNote } = opts;
+  const dialogState = {
+    activeCard: null,
+    idEl: dialog ? dialog.querySelector(".ib-pick-dlg-id") : null,
+    titleEl: dialog ? dialog.querySelector(".ib-pick-dlg-name") : null,
+    posEl: dialog ? dialog.querySelector(".ib-pick-dlg-pos") : null,
+    stageEl: dialog ? dialog.querySelector(".ib-pick-dlg-stage") : null,
+    descEl: dialog ? dialog.querySelector(".ib-pick-dlg-desc") : null,
+    noteEl: dialog ? dialog.querySelector("[data-dlg-note]") : null,
+    prevBtn: dialog ? dialog.querySelector("[data-dlg-prev]") : null,
+    nextBtn: dialog ? dialog.querySelector("[data-dlg-next]") : null,
+    closeBtn: dialog ? dialog.querySelector("[data-dlg-close]") : null,
+    actBtns: dialog ? Array.from(dialog.querySelectorAll("[data-dlg-act]")) : [],
+  };
+
+  const recovery = dialog
+    ? createFocusRecovery(dialog, {
+        onClose: () => {
+          dialogState.activeCard = null;
+        },
+      })
+    : null;
+
+  if (dialog && dialogState.actBtns.length) {
+    createRovingGroup(dialogState.actBtns, { orientation: "horizontal", loop: true });
+  }
+
+  function visibleMediaCards() {
+    return cards.filter((c) => !c.hidden && c.querySelector(".ib-pick-media"));
+  }
+
+  function syncControls() {
+    const card = dialogState.activeCard;
+    if (!card) return;
+    const id = card.dataset.optId || "";
+    const st = state.get(id) || null;
+    dialogState.actBtns.forEach((btn) => {
+      const act = btn.dataset.dlgAct;
+      const on = st === act;
+      btn.setAttribute("aria-pressed", on ? "true" : "false");
+      btn.classList.toggle(`is-active-${act}`, on);
+    });
+    if (dialogState.noteEl) {
+      const val = notes.get(id) || "";
+      if (dialogState.noteEl.value !== val) dialogState.noteEl.value = val;
+    }
+  }
+
+  function renderStageMedia(card) {
+    if (!dialogState.stageEl) return;
+    const img = card.querySelector(".ib-pick-media img");
+    const preview = card.querySelector(".ib-pick-preview");
+    if (img) {
+      const isPixel = img.classList.contains("ib-fit-pixel");
+      dialogState.stageEl.innerHTML = "";
+      if (typeof document.createElement === "function" && typeof dialogState.stageEl.appendChild === "function") {
+        const clone = document.createElement("img");
+        clone.src = img.getAttribute("src") || "";
+        clone.alt = img.getAttribute("alt") || "";
+        if (isPixel) clone.className = "ib-fit-pixel";
+        dialogState.stageEl.appendChild(clone);
+      } else {
+        dialogState.stageEl.innerHTML = `<img src="${img.getAttribute("src") || ""}" alt="${img.getAttribute("alt") || ""}"${isPixel ? ' class="ib-fit-pixel"' : ""} />`;
+      }
+    } else if (preview) {
+      dialogState.stageEl.innerHTML = preview.innerHTML;
+    } else {
+      dialogState.stageEl.innerHTML = "";
+    }
+  }
+
+  function showCard(card, triggerEl) {
+    if (!dialog || !card) return;
+    const list = visibleMediaCards();
+    const idx = Math.max(0, list.indexOf(card));
+    dialogState.activeCard = card;
+    if (dialogState.idEl) dialogState.idEl.textContent = card.dataset.optId || "";
+    if (dialogState.titleEl) dialogState.titleEl.textContent = card.dataset.optTitle || "";
+    if (dialogState.posEl) dialogState.posEl.textContent = list.length ? `${idx + 1}/${list.length}` : "";
+    renderStageMedia(card);
+    if (dialogState.descEl) {
+      const sub = card.querySelector(".ib-pick-sub");
+      dialogState.descEl.textContent = sub ? sub.textContent : "";
+    }
+    syncControls();
+    recovery.open(triggerEl);
+  }
+
+  function stepDialog(delta) {
+    const list = visibleMediaCards();
+    if (!list.length || !dialogState.activeCard) return;
+    const cur = list.indexOf(dialogState.activeCard);
+    const next = list[(cur + delta + list.length) % list.length];
+    showCard(next);
+  }
+
+  if (dialog) {
+    if (dialogState.prevBtn) dialogState.prevBtn.addEventListener("click", () => stepDialog(-1));
+    if (dialogState.nextBtn) dialogState.nextBtn.addEventListener("click", () => stepDialog(1));
+    if (dialogState.closeBtn) dialogState.closeBtn.addEventListener("click", () => recovery.close());
+    dialog.addEventListener("keydown", (e) => {
+      if (!e || e.defaultPrevented) return;
+      const tag = String((e.target && (e.target.tagName || e.target.tag)) || "").toUpperCase();
+      if (tag === "INPUT" || tag === "TEXTAREA") return;
+      if (e.key === "ArrowLeft") {
+        if (typeof e.preventDefault === "function") e.preventDefault();
+        stepDialog(-1);
+      } else if (e.key === "ArrowRight") {
+        if (typeof e.preventDefault === "function") e.preventDefault();
+        stepDialog(1);
+      }
+    });
+    dialogState.actBtns.forEach((btn) => {
+      btn.addEventListener("click", () => {
+        if (dialogState.activeCard) applyAction(dialogState.activeCard, btn.dataset.dlgAct);
+      });
+    });
+    if (dialogState.noteEl) {
+      dialogState.noteEl.addEventListener("input", () => {
+        if (dialogState.activeCard) setNote(dialogState.activeCard, dialogState.noteEl.value);
+      });
+    }
+  }
+
+  return {
+    showCard,
+    syncControls,
+    getActiveCard: () => dialogState.activeCard,
+    syncNoteIfActive(card, text) {
+      if (dialogState.activeCard === card && dialogState.noteEl && dialogState.noteEl.value !== text) {
+        dialogState.noteEl.value = text;
+      }
+    },
+  };
+}
+
+/**
+ * Interactive visual picker widgets (isolated per-instance state, roving nav & modal focus recovery).
+ */
+
+(() => {
+  const MODE_ACTS = {
+    triage: ["like", "skip"],
+    multi: ["select"],
+    single: ["select"],
+    review: ["approve", "revise", "drop"],
+  };
+
   document.querySelectorAll(".ib-picker").forEach((root) => {
     const mode = MODE_ACTS[root.dataset.mode] ? root.dataset.mode : "triage";
     const decisions = MODE_ACTS[mode].concat("clear");
     const isReview = mode === "review";
     const cards = Array.from(root.querySelectorAll(".ib-opt"));
     if (!cards.length) return;
+
     const pills = Array.from(root.querySelectorAll(".ib-pick-pill"));
     const sumEl = root.querySelector(".ib-pick-summary");
     const copyBtn = root.querySelector("[data-pick-copy]");
@@ -1502,6 +2121,7 @@ gh run list --branch main --limit 50 --json durationMs</code></pre>
     const fallbackEl = root.querySelector(".ib-pick-fallback");
     const dialog = root.querySelector(".ib-pick-dialog");
     const overallEl = root.querySelector("[data-pick-overall]");
+
     let overallNote = "";
     let reviewText = {};
     try {
@@ -1509,110 +2129,75 @@ gh run list --branch main --limit 50 --json durationMs</code></pre>
     } catch {
       reviewText = {};
     }
+
     const state = new Map();
     const notes = new Map();
     const humanTouched = new Set();
     const agentProposed = new Set();
-    let activeFilter = "__all__";
 
     const emptyText = root.dataset.emptyText || "Click cards above to mark your choices.";
-    const likePrefix = root.dataset.likePrefix || "Shortlist: ";
-    const skipPrefix = root.dataset.skipPrefix || "Skip: ";
-    const selectPrefix = root.dataset.selectPrefix || "Selected: ";
-    const notePrefix = root.dataset.notePrefix || "Notes: ";
-    const noteOpen = root.dataset.noteOpen || " (";
-    const noteClose = root.dataset.noteClose || ")";
-    const itemSep = root.dataset.itemSep || ", ";
-    const groupSep = root.dataset.groupSep || " | ";
     const copyDefault = copyBtn ? copyBtn.textContent : "Copy selection";
     const copiedLabel = root.dataset.copiedLabel || "Copied";
     const copyFallbackLabel = root.dataset.copyFallbackLabel || "Selected — press Ctrl/Cmd+C";
     const copyEmptyLabel = root.dataset.copyEmptyLabel || "Pick a card first";
 
-    function formatLabel(card) {
-      const id = card.dataset.optId || "";
-      const title = card.dataset.optTitle || "";
-      const base = title ? `${id} ${title}` : id;
-      const note = (notes.get(id) || "").trim();
-      return note ? `${base}${noteOpen}${note}${noteClose}` : base;
-    }
+    const fmt = createPickerFormatter(root, cards, state, notes, {
+      mode,
+      isReview,
+      reviewText,
+      likePrefix: root.dataset.likePrefix || "Shortlist: ",
+      skipPrefix: root.dataset.skipPrefix || "Skip: ",
+      selectPrefix: root.dataset.selectPrefix || "Selected: ",
+      notePrefix: root.dataset.notePrefix || "Notes: ",
+      noteOpen: root.dataset.noteOpen || " (",
+      noteClose: root.dataset.noteClose || ")",
+      itemSep: root.dataset.itemSep || ", ",
+      groupSep: root.dataset.groupSep || " | ",
+      getOverallNote: () => overallNote,
+    });
 
-    // Review mode copies a Markdown review sheet; every note line is quoted so it cannot forge a heading or list item.
-    const oneLine = (s) => String(s || "").replace(/\s+/g, " ").trim();
-    const quote = (text, indent) =>
-      text
-        .replace(/\r\n?/g, "\n")
-        .split("\n")
-        .map((l) => (l.trimEnd() ? `${indent}> ${l.trimEnd()}` : `${indent}>`))
-        .join("\n");
+    const filterStore = createStore("__all__");
+    const summaryStore = createStore(null);
 
-    function reviewGroups() {
-      const groups = { revise: [], drop: [], approve: [], notes: [] };
-      for (const c of cards) {
-        const id = c.dataset.optId || "";
-        const note = (notes.get(id) || "").trim();
-        const key = state.get(id) || (note ? "notes" : null);
-        if (!key) continue;
-        const title = oneLine(c.dataset.optTitle);
-        const head = `- ${title ? `${oneLine(id)} ${title}` : oneLine(id)}`;
-        groups[key].push(note ? `${head}\n${quote(note, "  ")}` : head);
-      }
-      return groups;
-    }
+    const pillsRoving = createRovingGroup(pills, { orientation: "horizontal", loop: true });
+    cards.forEach((card) => {
+      createRovingGroup(Array.from(card.querySelectorAll("[data-pick-act]")), { orientation: "horizontal", loop: true });
+    });
 
-    function formatReview() {
-      const groups = reviewGroups();
-      const blocks = [];
-      const overall = overallNote.trim();
-      if (overall) blocks.push(`## ${reviewText.overall}\n${quote(overall, "")}`);
-      for (const key of ["revise", "drop", "approve", "notes"]) {
-        const items = groups[key];
-        if (items.length) blocks.push(`## ${reviewText[key]}${reviewText.countOpen}${items.length}${reviewText.countClose}\n${items.join("\n")}`);
-      }
-      if (!blocks.length) return "";
-      if (oneLine(reviewText.title)) blocks.unshift(`# ${oneLine(reviewText.title)}`);
-      return blocks.join("\n\n");
-    }
+    filterStore.subscribe((grp) => {
+      pills.forEach((p, idx) => {
+        const on = (p.dataset.pickFilter || "__all__") === grp;
+        p.classList.toggle("is-active", on);
+        p.setAttribute("aria-pressed", on ? "true" : "false");
+        if (on) pillsRoving.setActive(idx);
+      });
+      cards.forEach((c) => {
+        c.hidden = grp !== "__all__" && (c.dataset.optGroup || "") !== grp;
+      });
+    });
 
-    function formatReviewCounts() {
-      const groups = reviewGroups();
-      const parts = ["approve", "revise", "drop"]
-        .filter((key) => groups[key].length)
-        .map((key) => `${reviewText[key]} ${groups[key].length}`);
-      if (groups.notes.length) parts.push(`${reviewText.noteCount} ${groups.notes.length}`);
-      if (overallNote.trim()) parts.push(reviewText.overallSet);
-      if (!parts.length) return "";
-      const pending = cards.length - groups.approve.length - groups.revise.length - groups.drop.length;
-      if (pending > 0) parts.push(`${reviewText.pending} ${pending}`);
-      return parts.join(" · ");
-    }
+    summaryStore.subscribe((snap) => {
+      if (!snap) return;
+      const { text, display } = snap;
+      if (sumEl) {
+        sumEl.textContent = display || emptyText;
+        sumEl.classList.toggle("is-empty", !text);
+      }
+      if (clearBtn) {
+        clearBtn.hidden = !text;
+      }
+      if (fallbackEl) {
+        if (!text) {
+          fallbackEl.hidden = true;
+          fallbackEl.value = "";
+        } else if (!fallbackEl.hidden) {
+          fallbackEl.value = text;
+        }
+      }
+    });
 
-    function formatSummary() {
-      if (isReview) return formatReview();
-      const liked = [];
-      const skipped = [];
-      const selected = [];
-      const standaloneNotes = [];
-      for (const c of cards) {
-        const id = c.dataset.optId || "";
-        const st = state.get(id);
-        const note = (notes.get(id) || "").trim();
-        if (st === "like") liked.push(formatLabel(c));
-        else if (st === "skip") skipped.push(formatLabel(c));
-        else if (st === "select") selected.push(formatLabel(c));
-        else if (note) standaloneNotes.push(formatLabel(c));
-      }
-      const parts = [];
-      if (mode === "triage") {
-        if (liked.length) parts.push(`${likePrefix}${liked.join(itemSep)}`);
-        if (skipped.length) parts.push(`${skipPrefix}${skipped.join(itemSep)}`);
-      } else if (selected.length) {
-        parts.push(`${selectPrefix}${selected.join(itemSep)}`);
-      }
-      if (standaloneNotes.length) {
-        parts.push(`${notePrefix}${standaloneNotes.join(itemSep)}`);
-      }
-      return parts.join(groupSep);
+    function renderSummary() {
+      summaryStore.set(fmt.formatDisplaySummary());
     }
 
     function isHumanLocked(id) {
@@ -1663,6 +2248,8 @@ gh run list --branch main --limit 50 --json durationMs</code></pre>
       }
     }
 
+    let dlg = null;
+
     function applyAction(card, act) {
       const id = card.dataset.optId || "";
       const prev = state.get(id) || null;
@@ -1689,7 +2276,7 @@ gh run list --branch main --limit 50 --json durationMs</code></pre>
         syncCardDom(card);
       }
       renderSummary();
-      if (dialogState.activeCard) syncDialogControls();
+      if (dlg && dlg.getActiveCard()) dlg.syncControls();
       emitPickerEvent("ib:picker-change", { source: "human", optionId: id, state: state.get(id) || null });
     }
 
@@ -1705,27 +2292,24 @@ gh run list --branch main --limit 50 --json durationMs</code></pre>
       }
       syncCardDom(card);
       renderSummary();
-      if (dialogState.activeCard === card && dialogState.noteEl && dialogState.noteEl.value !== text) {
-        dialogState.noteEl.value = text;
-      }
+      if (dlg) dlg.syncNoteIfActive(card, text);
       emitPickerEvent("ib:picker-change", { source: "human", optionId: id, note: notes.get(id) || "" });
     }
+
+    dlg = createPickerDialog(dialog, cards, { state, notes, applyAction, setNote });
 
     function setFilter(group) {
       const grp = group || "__all__";
       const match = pills.find((p) => (p.dataset.pickFilter || "__all__") === grp);
       if (pills.length && !match) {
-        return { ok: false, error: "unknown_group", group: grp, available: pills.map((p) => p.dataset.pickFilter || "__all__") };
+        return {
+          ok: false,
+          error: "unknown_group",
+          group: grp,
+          available: pills.map((p) => p.dataset.pickFilter || "__all__"),
+        };
       }
-      activeFilter = grp;
-      pills.forEach((p) => {
-        const on = (p.dataset.pickFilter || "__all__") === grp;
-        p.classList.toggle("is-active", on);
-        p.setAttribute("aria-pressed", on ? "true" : "false");
-      });
-      cards.forEach((c) => {
-        c.hidden = grp !== "__all__" && (c.dataset.optGroup || "") !== grp;
-      });
+      filterStore.set(grp);
       emitPickerEvent("ib:picker-change", { source: "filter", group: grp });
       return { ok: true, activeFilter: grp, visibleCount: cards.filter((c) => !c.hidden).length };
     }
@@ -1733,8 +2317,8 @@ gh run list --branch main --limit 50 --json durationMs</code></pre>
     function getStateSnapshot() {
       return {
         mode,
-        activeFilter,
-        summary: formatSummary(),
+        activeFilter: filterStore.get(),
+        summary: fmt.formatSummary(),
         ...(isReview ? { overallNote: overallNote.trim() } : {}),
         options: cards.map((c) => {
           const id = c.dataset.optId || "";
@@ -1752,11 +2336,23 @@ gh run list --branch main --limit 50 --json durationMs</code></pre>
       };
     }
 
+    function flashLockHit(targetCard) {
+      if (!targetCard) return;
+      targetCard.classList.add("is-lock-hit");
+      if (typeof setTimeout === "function") setTimeout(() => targetCard.classList.remove("is-lock-hit"), 900);
+    }
+
     function proposeFromAgent(args) {
       const id = String((args && args.optionId) || "").trim();
       const card = cards.find((c) => (c.dataset.optId || "") === id);
       if (!card) {
-        return { ok: false, blocked: false, error: "unknown_option", optionId: id, availableIds: cards.map((c) => c.dataset.optId || "") };
+        return {
+          ok: false,
+          blocked: false,
+          error: "unknown_option",
+          optionId: id,
+          availableIds: cards.map((c) => c.dataset.optId || ""),
+        };
       }
       const allowed = decisions;
       const hasDecision = args && args.decision !== undefined && args.decision !== null && args.decision !== "";
@@ -1769,8 +2365,7 @@ gh run list --branch main --limit 50 --json durationMs</code></pre>
         return { ok: false, blocked: false, error: "empty_proposal", optionId: id };
       }
       if (isHumanLocked(id)) {
-        card.classList.add("is-lock-hit");
-        if (typeof setTimeout === "function") setTimeout(() => card.classList.remove("is-lock-hit"), 900);
+        flashLockHit(card);
         const detail = {
           ok: false,
           blocked: true,
@@ -1788,11 +2383,7 @@ gh run list --branch main --limit 50 --json durationMs</code></pre>
           .map((c) => c.dataset.optId || "")
           .find((oid) => oid !== id && state.get(oid) === "select" && isHumanLocked(oid));
         if (lockedOther) {
-          const otherCard = cards.find((c) => (c.dataset.optId || "") === lockedOther);
-          if (otherCard) {
-            otherCard.classList.add("is-lock-hit");
-            if (typeof setTimeout === "function") setTimeout(() => otherCard.classList.remove("is-lock-hit"), 900);
-          }
+          flashLockHit(cards.find((c) => (c.dataset.optId || "") === lockedOther));
           const detail = {
             ok: false,
             blocked: true,
@@ -1823,7 +2414,7 @@ gh run list --branch main --limit 50 --json durationMs</code></pre>
       if (mode === "single") cards.forEach(syncCardDom);
       else syncCardDom(card);
       renderSummary();
-      if (dialogState.activeCard) syncDialogControls();
+      if (dlg.getActiveCard()) dlg.syncControls();
       const result = {
         ok: true,
         blocked: false,
@@ -1831,153 +2422,10 @@ gh run list --branch main --limit 50 --json durationMs</code></pre>
         decision: state.get(id) || null,
         note: (notes.get(id) || "").trim(),
         author: cardAuthor(id),
-        summary: formatSummary(),
+        summary: fmt.formatSummary(),
       };
       emitPickerEvent("ib:webmcp-applied", result);
       return result;
-    }
-
-    function renderSummary() {
-      const text = formatSummary();
-      if (sumEl) {
-        sumEl.textContent = (isReview ? formatReviewCounts() : text) || emptyText;
-        sumEl.classList.toggle("is-empty", !text);
-      }
-      if (clearBtn) {
-        clearBtn.hidden = !text;
-      }
-      if (fallbackEl) {
-        if (!text) {
-          fallbackEl.hidden = true;
-          fallbackEl.value = "";
-        } else if (!fallbackEl.hidden) {
-          fallbackEl.value = text;
-        }
-      }
-    }
-
-    // Zoom & A/B compare dialog state
-    const dialogState = {
-      activeCard: null,
-      idEl: dialog ? dialog.querySelector(".ib-pick-dlg-id") : null,
-      titleEl: dialog ? dialog.querySelector(".ib-pick-dlg-name") : null,
-      posEl: dialog ? dialog.querySelector(".ib-pick-dlg-pos") : null,
-      stageEl: dialog ? dialog.querySelector(".ib-pick-dlg-stage") : null,
-      descEl: dialog ? dialog.querySelector(".ib-pick-dlg-desc") : null,
-      noteEl: dialog ? dialog.querySelector("[data-dlg-note]") : null,
-      prevBtn: dialog ? dialog.querySelector("[data-dlg-prev]") : null,
-      nextBtn: dialog ? dialog.querySelector("[data-dlg-next]") : null,
-      closeBtn: dialog ? dialog.querySelector("[data-dlg-close]") : null,
-      actBtns: dialog ? Array.from(dialog.querySelectorAll("[data-dlg-act]")) : [],
-    };
-
-    function visibleMediaCards() {
-      return cards.filter((c) => !c.hidden && c.querySelector(".ib-pick-media"));
-    }
-
-    function syncDialogControls() {
-      const card = dialogState.activeCard;
-      if (!card) return;
-      const id = card.dataset.optId || "";
-      const st = state.get(id) || null;
-      dialogState.actBtns.forEach((btn) => {
-        const act = btn.dataset.dlgAct;
-        const on = st === act;
-        btn.setAttribute("aria-pressed", on ? "true" : "false");
-        btn.classList.toggle(`is-active-${act}`, on);
-      });
-      if (dialogState.noteEl) {
-        const val = notes.get(id) || "";
-        if (dialogState.noteEl.value !== val) dialogState.noteEl.value = val;
-      }
-    }
-
-    function showDialogCard(card) {
-      if (!dialog || !card) return;
-      const list = visibleMediaCards();
-      const idx = Math.max(0, list.indexOf(card));
-      dialogState.activeCard = card;
-      if (dialogState.idEl) dialogState.idEl.textContent = card.dataset.optId || "";
-      if (dialogState.titleEl) dialogState.titleEl.textContent = card.dataset.optTitle || "";
-      if (dialogState.posEl) dialogState.posEl.textContent = list.length ? `${idx + 1}/${list.length}` : "";
-      if (dialogState.stageEl) {
-        const img = card.querySelector(".ib-pick-media img");
-        const preview = card.querySelector(".ib-pick-preview");
-        if (img) {
-          const isPixel = img.classList.contains("ib-fit-pixel");
-          dialogState.stageEl.innerHTML = "";
-          if (typeof document.createElement === "function" && typeof dialogState.stageEl.appendChild === "function") {
-            const clone = document.createElement("img");
-            clone.src = img.getAttribute("src") || "";
-            clone.alt = img.getAttribute("alt") || "";
-            if (isPixel) clone.className = "ib-fit-pixel";
-            dialogState.stageEl.appendChild(clone);
-          } else {
-            dialogState.stageEl.innerHTML = `<img src="${img.getAttribute("src") || ""}" alt="${img.getAttribute("alt") || ""}"${isPixel ? ' class="ib-fit-pixel"' : ""} />`;
-          }
-        } else if (preview) {
-          dialogState.stageEl.innerHTML = preview.innerHTML;
-        } else {
-          dialogState.stageEl.innerHTML = "";
-        }
-      }
-      if (dialogState.descEl) {
-        const sub = card.querySelector(".ib-pick-sub");
-        dialogState.descEl.textContent = sub ? sub.textContent : "";
-      }
-      syncDialogControls();
-      if (!dialog.open) {
-        if (typeof dialog.showModal === "function") dialog.showModal();
-        else dialog.setAttribute("open", "");
-      }
-    }
-
-    function stepDialog(delta) {
-      const list = visibleMediaCards();
-      if (!list.length || !dialogState.activeCard) return;
-      const cur = list.indexOf(dialogState.activeCard);
-      const next = list[(cur + delta + list.length) % list.length];
-      showDialogCard(next);
-    }
-
-    if (dialog) {
-      if (dialogState.prevBtn) dialogState.prevBtn.addEventListener("click", () => stepDialog(-1));
-      if (dialogState.nextBtn) dialogState.nextBtn.addEventListener("click", () => stepDialog(1));
-      if (dialogState.closeBtn) {
-        dialogState.closeBtn.addEventListener("click", () => {
-          if (typeof dialog.close === "function") dialog.close();
-          else dialog.removeAttribute("open");
-          dialogState.activeCard = null;
-        });
-      }
-      dialog.addEventListener("click", (e) => {
-        if (e.target === dialog) {
-          if (typeof dialog.close === "function") dialog.close();
-          else dialog.removeAttribute("open");
-          dialogState.activeCard = null;
-        }
-      });
-      dialog.addEventListener("keydown", (e) => {
-        const tag = e.target && e.target.tagName ? e.target.tagName.toUpperCase() : "";
-        if (tag === "INPUT" || tag === "TEXTAREA") return;
-        if (e.key === "ArrowLeft") {
-          if (typeof e.preventDefault === "function") e.preventDefault();
-          stepDialog(-1);
-        } else if (e.key === "ArrowRight") {
-          if (typeof e.preventDefault === "function") e.preventDefault();
-          stepDialog(1);
-        }
-      });
-      dialogState.actBtns.forEach((btn) => {
-        btn.addEventListener("click", () => {
-          if (dialogState.activeCard) applyAction(dialogState.activeCard, btn.dataset.dlgAct);
-        });
-      });
-      if (dialogState.noteEl) {
-        dialogState.noteEl.addEventListener("input", () => {
-          if (dialogState.activeCard) setNote(dialogState.activeCard, dialogState.noteEl.value);
-        });
-      }
     }
 
     pills.forEach((pill) => {
@@ -1995,7 +2443,11 @@ gh run list --branch main --limit 50 --json durationMs</code></pre>
         noteInput.addEventListener("input", () => setNote(card, noteInput.value));
       }
       card.querySelectorAll("[data-pick-zoom]").forEach((el) => {
-        el.addEventListener("click", () => showDialogCard(card));
+        el.addEventListener("click", () => {
+          const tag = String(el.tagName || el.tag || "").toUpperCase();
+          const trigger = tag === "BUTTON" ? el : card.querySelector("button[data-pick-zoom]") || el;
+          dlg.showCard(card, trigger);
+        });
       });
     });
 
@@ -2016,7 +2468,7 @@ gh run list --branch main --limit 50 --json durationMs</code></pre>
         humanTouched.clear();
         agentProposed.clear();
         cards.forEach(syncCardDom);
-        if (dialogState.activeCard) syncDialogControls();
+        if (dlg.getActiveCard()) dlg.syncControls();
         renderSummary();
         emitPickerEvent("ib:picker-change", { source: "human", cleared: true });
       });
@@ -2033,35 +2485,12 @@ gh run list --branch main --limit 50 --json durationMs</code></pre>
         }, 1600);
       };
       copyBtn.addEventListener("click", async () => {
-        const text = formatSummary();
+        const text = fmt.formatSummary();
         if (!text) {
           flashLabel(copyEmptyLabel);
           return;
         }
-        let copied = false;
-        if (typeof navigator !== "undefined" && navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
-          try {
-            await navigator.clipboard.writeText(text);
-            copied = true;
-          } catch {
-            copied = false;
-          }
-        }
-        if (!copied && typeof document.createElement === "function" && typeof document.execCommand === "function" && document.body) {
-          try {
-            const ta = document.createElement("textarea");
-            ta.value = text;
-            ta.setAttribute("readonly", "");
-            ta.style.position = "fixed";
-            ta.style.opacity = "0";
-            document.body.appendChild(ta);
-            ta.select();
-            copied = Boolean(document.execCommand("copy"));
-            document.body.removeChild(ta);
-          } catch {
-            copied = false;
-          }
-        }
+        const copied = await copyPickerText(text);
         if (copied) {
           if (fallbackEl) fallbackEl.hidden = true;
           flashLabel(copiedLabel);
@@ -2089,8 +2518,13 @@ gh run list --branch main --limit 50 --json durationMs</code></pre>
 
     renderSummary();
   });
+})();
 
-  // Standalone theme toggle (only present when compiled with --standalone)
+/**
+ * Standalone theme toggle (only present when compiled with --standalone).
+ */
+
+(() => {
   document.querySelectorAll('[data-act="theme"]').forEach((btn) => {
     const htmlEl = document.documentElement;
     if (!htmlEl) return;
@@ -2113,6 +2547,7 @@ gh run list --branch main --limit 50 --json durationMs</code></pre>
     });
     sync();
   });
+})();
 })();
 </script>
 </body>

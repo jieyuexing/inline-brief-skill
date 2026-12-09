@@ -44,7 +44,7 @@ Turn complex systems, diagnostics, comparisons and multi-option user confirmatio
 ## Files
 
 - `scripts/compile.mjs` - compiler and static linter (CLI `inline-brief`).
-- `kit/base.css`, `kit/standalone.css`, `kit/runtime.js`, `kit/webmcp.js` - inlined into compiled pages (`standalone.css` only with `--standalone`; `webmcp.js` only with `--standalone --webmcp`).
+- `kit/base.css`, `kit/standalone.css`, `kit/runtime/`, `kit/webmcp.js` - inlined into compiled pages (`standalone.css` only with `--standalone`; `webmcp.js` only with `--standalone --webmcp`).
 - `references/` - component DSL, visual grammar, `html_render` contract.
 - `references/lessons.md` - traps that already broke pages, the compiler or packaging; read before adding a component or gate.
 - `examples/` (repository root) - compiled demo pages (architecture flow, repo audit, visual direction picker) with sources.
