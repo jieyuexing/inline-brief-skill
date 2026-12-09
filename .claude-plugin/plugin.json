@@ -1,6 +1,6 @@
 {
   "name": "inline-brief-skill",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "description": "Turn evidence into interactive HTML briefs and visual pickers — theme-native for T3 Code's html_render, or --standalone for Claude Code, Codex, Cursor, and any browser. Zero dependencies. Unofficial community skill.",
   "author": { "name": "jieyuexing", "url": "https://github.com/jieyuexing" },
   "homepage": "https://github.com/jieyuexing/inline-brief-skill",

@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<meta name="generator" content="inline-brief 0.4.0" />
+<meta name="generator" content="inline-brief 0.5.0" />
 <title>Visual direction picker: shortlist a character &amp; UI base</title>
 <style>
 * { box-sizing: border-box; }
@@ -1961,8 +1961,6 @@ function createPickerDialog(dialog, cards, opts) {
         clone.alt = img.getAttribute("alt") || "";
         if (isPixel) clone.className = "ib-fit-pixel";
         dialogState.stageEl.appendChild(clone);
-      } else {
-        dialogState.stageEl.innerHTML = `<img src="${img.getAttribute("src") || ""}" alt="${img.getAttribute("alt") || ""}"${isPixel ? ' class="ib-fit-pixel"' : ""} />`;
       }
     } else if (preview) {
       dialogState.stageEl.innerHTML = preview.innerHTML;

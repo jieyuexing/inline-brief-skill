@@ -38,7 +38,7 @@ export function assembleRuntime(options) {
 }
 
 // Single version source for every install path (copied skill directories ship without package.json).
-export const VERSION = "0.4.0";
+export const VERSION = "0.5.0";
 const VALID_THEMES = new Set(["auto", "dark", "light"]);
 
 const TONE_STROKE = {

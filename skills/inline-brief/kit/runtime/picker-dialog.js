@@ -64,8 +64,6 @@ function createPickerDialog(dialog, cards, opts) {
         clone.alt = img.getAttribute("alt") || "";
         if (isPixel) clone.className = "ib-fit-pixel";
         dialogState.stageEl.appendChild(clone);
-      } else {
-        dialogState.stageEl.innerHTML = `<img src="${img.getAttribute("src") || ""}" alt="${img.getAttribute("alt") || ""}"${isPixel ? ' class="ib-fit-pixel"' : ""} />`;
       }
     } else if (preview) {
       dialogState.stageEl.innerHTML = preview.innerHTML;
