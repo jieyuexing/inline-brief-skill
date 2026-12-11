@@ -1,5 +1,17 @@
 <ib-page title="Arena: blind pairwise comparison of three drawing approaches" lang="en">
 
+  <ib-flow title="Where the blind test sits in a skill iteration" note="Illustrative workflow" caption="Claim: the human compares outputs without seeing which approach made them, and the votes flow back to the agent as a sheet plus votes.json for the next revision.">
+    <ib-node id="change" col="1" row="1" sub="edit skill or prompt" tone="info">Revise approach</ib-node>
+    <ib-node id="run" col="2" row="1" sub="same tasks, every approach" tone="info">Render outputs</ib-node>
+    <ib-node id="vote" col="3" row="1" sub="A / B only, shuffled" tone="warn">Blind arena</ib-node>
+    <ib-node id="sheet" col="4" row="1" sub="win rates + raw JSON" tone="ok">Results sheet</ib-node>
+
+    <ib-edge from="change" to="run" label="generate" tone="info"></ib-edge>
+    <ib-edge from="run" to="vote" label="pair up" tone="info"></ib-edge>
+    <ib-edge from="vote" to="sheet" label="copy" tone="ok"></ib-edge>
+    <ib-edge from="sheet" to="change" label="learn and iterate" tone="ok" dashed curve="bottom"></ib-edge>
+  </ib-flow>
+
   <ib-picker title="Which drawing is better?" note="Pick a side without knowing which approach drew it. Keys: 1 = A, 2 = B, T = tie, B = both bad, S = skip, U = undo. Copy any time." mode="arena" tags="Better layout|Richer illustration|Text and data clearer|Less clutter|Stronger style" caption="Illustrative placeholder drawings, not measured results. Approach names exist only in this source file and the copied sheet; the page never shows them while you vote.">
     <ib-option id="t1-layout" task="01 Latency by region" group="Layout-first" title="Latency, bars with a header block" fit="contain">
       <ib-preview>

@@ -1179,9 +1179,9 @@ textarea.ib-pick-note {
   border-color: var(--destructive);
 }
 
-.ib-pick-btn:disabled,
-.ib-pick-pill:disabled,
-.ib-btn:disabled {
+.ib-arena .ib-pick-btn:disabled,
+.ib-arena .ib-pick-pill:disabled,
+.ib-arena .ib-btn:disabled {
   opacity: 0.45;
   cursor: default;
 }
@@ -1213,7 +1213,60 @@ textarea.ib-pick-note {
 </head>
 <body>
 <div class="ib-stack">
-<section class="ib-picker ib-arena" data-mode="arena" data-arena="{&quot;title&quot;:&quot;Which drawing is better?&quot;,&quot;hideTask&quot;:false,&quot;tags&quot;:[&quot;Better layout&quot;,&quot;Richer illustration&quot;,&quot;Text and data clearer&quot;,&quot;Less clutter&quot;,&quot;Stronger style&quot;],&quot;options&quot;:[{&quot;id&quot;:&quot;t1-layout&quot;,&quot;title&quot;:&quot;Latency, bars with a header block&quot;,&quot;task&quot;:&quot;01 Latency by region&quot;,&quot;group&quot;:&quot;Layout-first&quot;},{&quot;id&quot;:&quot;t1-icon&quot;,&quot;title&quot;:&quot;Latency, ring icons&quot;,&quot;task&quot;:&quot;01 Latency by region&quot;,&quot;group&quot;:&quot;Icon-heavy&quot;},{&quot;id&quot;:&quot;t1-dense&quot;,&quot;title&quot;:&quot;Latency, bars with value labels&quot;,&quot;task&quot;:&quot;01 Latency by region&quot;,&quot;group&quot;:&quot;Data-dense&quot;},{&quot;id&quot;:&quot;t2-layout&quot;,&quot;title&quot;:&quot;Releases, evenly spaced boxes&quot;,&quot;task&quot;:&quot;02 Release timeline&quot;,&quot;group&quot;:&quot;Layout-first&quot;},{&quot;id&quot;:&quot;t2-icon&quot;,&quot;title&quot;:&quot;Releases, trend line with dots&quot;,&quot;task&quot;:&quot;02 Release timeline&quot;,&quot;group&quot;:&quot;Icon-heavy&quot;},{&quot;id&quot;:&quot;t2-dense&quot;,&quot;title&quot;:&quot;Releases, labelled bars&quot;,&quot;task&quot;:&quot;02 Release timeline&quot;,&quot;group&quot;:&quot;Data-dense&quot;}],&quot;ui&quot;:{&quot;votes&quot;:{&quot;left&quot;:&quot;A wins&quot;,&quot;tie&quot;:&quot;Tie&quot;,&quot;both_bad&quot;:&quot;Both bad&quot;,&quot;right&quot;:&quot;B wins&quot;,&quot;skip&quot;:&quot;Skip&quot;},&quot;undo&quot;:&quot;↶ Undo&quot;,&quot;copy&quot;:&quot;Copy results&quot;,&quot;copied&quot;:&quot;Copied&quot;,&quot;fallback&quot;:&quot;Selected — press Ctrl/Cmd+C&quot;,&quot;emptyCopy&quot;:&quot;Compare a pair first&quot;,&quot;zoom&quot;:&quot;⤢ Zoom&quot;,&quot;zoomOne&quot;:&quot;Zoom&quot;,&quot;verdicts&quot;:&quot;Verdict&quot;,&quot;reasons&quot;:&quot;Reasons (pick any)&quot;,&quot;comment&quot;:&quot;Comment (optional, included on copy)&quot;,&quot;progress&quot;:&quot;Compared {done} / {total}&quot;,&quot;skipped&quot;:&quot;skipped {n}&quot;,&quot;finished&quot;:&quot;All pairs compared. Press Copy results and hand the sheet back to the agent.&quot;,&quot;md&quot;:{&quot;progress&quot;:&quot;Compared {done} / {total}&quot;,&quot;skipped&quot;:&quot;skipped {n}&quot;,&quot;stats&quot;:&quot;Record per approach&quot;,&quot;rateNote&quot;:&quot;Win rate = (wins + 0.5 × ties) ÷ (wins + losses + ties + both bad); skips do not count and both-bad stays in the denominator.&quot;,&quot;group&quot;:&quot;Approach&quot;,&quot;win&quot;:&quot;Wins&quot;,&quot;loss&quot;:&quot;Losses&quot;,&quot;tie&quot;:&quot;Ties&quot;,&quot;bad&quot;:&quot;Both bad&quot;,&quot;rate&quot;:&quot;Win rate&quot;,&quot;reasons&quot;:&quot;Reasons ticked&quot;,&quot;reasonsNote&quot;:&quot;Tags ticked on decided pairs; a tie credits no one, both bad counts as a loss for both sides.&quot;,&quot;won&quot;:&quot;When it won&quot;,&quot;lost&quot;:&quot;When it lost&quot;,&quot;none&quot;:&quot;none&quot;,&quot;colon&quot;:&quot;: &quot;,&quot;comments&quot;:&quot;Comments&quot;,&quot;wins&quot;:&quot;{group} wins&quot;,&quot;tie_&quot;:&quot;Tie&quot;,&quot;bad_&quot;:&quot;Both bad&quot;,&quot;skip_&quot;:&quot;Skip&quot;,&quot;raw&quot;:&quot;Raw votes&quot;}}}">
+<div class="ib-card">
+    <div class="ib-head">
+      <div class="ib-title">Where the blind test sits in a skill iteration</div>
+      <div class="ib-note">Illustrative workflow</div>
+    </div>
+    <div class="ib-flow-wrap">
+      <svg class="ib-flow-svg" viewBox="0 0 680 120" width="680" height="120" preserveAspectRatio="xMidYMid meet">
+        <defs><marker id="ib-arr-1-neutral" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 1 L10 5 L0 9 z" fill="var(--muted-foreground)" /></marker><marker id="ib-arr-1-info" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 1 L10 5 L0 9 z" fill="var(--info)" /></marker><marker id="ib-arr-1-ok" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 1 L10 5 L0 9 z" fill="var(--success)" /></marker><marker id="ib-arr-1-warn" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 1 L10 5 L0 9 z" fill="var(--warning)" /></marker><marker id="ib-arr-1-danger" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 1 L10 5 L0 9 z" fill="var(--destructive)" /></marker></defs>
+        <g class="ib-edge"><path class="ib-edge-path" d="M 132 42 L 187 42" fill="none" stroke="var(--info)" stroke-width="1.5" marker-end="url(#ib-arr-1-info)" /></g>
+<g class="ib-edge"><path class="ib-edge-path" d="M 310 42 L 365 42" fill="none" stroke="var(--info)" stroke-width="1.5" marker-end="url(#ib-arr-1-info)" /></g>
+<g class="ib-edge"><path class="ib-edge-path" d="M 488 42 L 543 42" fill="none" stroke="var(--success)" stroke-width="1.5" marker-end="url(#ib-arr-1-ok)" /></g>
+<g class="ib-edge"><path class="ib-edge-path" d="M 606 70 L 606 100 L 72 100 L 72 73" fill="none" stroke="var(--success)" stroke-width="1.5" stroke-dasharray="5,3" marker-end="url(#ib-arr-1-ok)" /></g>
+        <g class="ib-node">
+        <rect class="ib-node-box" x="12" y="14" width="120" height="56" rx="7" fill="var(--secondary)" stroke="var(--info)" stroke-width="1.4" />
+        <text x="72.0" y="37.0" text-anchor="middle" font-size="10.5" font-weight="700" fill="var(--info)">Revise approach</text>
+        <text x="72.0" y="54.0" text-anchor="middle" font-size="9" fill="var(--muted-foreground)">edit skill or prompt</text>
+      </g>
+<g class="ib-node">
+        <rect class="ib-node-box" x="190" y="14" width="120" height="56" rx="7" fill="var(--secondary)" stroke="var(--info)" stroke-width="1.4" />
+        <text x="250.0" y="37.0" text-anchor="middle" font-size="10.5" font-weight="700" fill="var(--info)">Render outputs</text>
+        <text x="250.0" y="54.0" text-anchor="middle" font-size="9" fill="var(--muted-foreground)">same tasks, every approach</text>
+      </g>
+<g class="ib-node">
+        <rect class="ib-node-box" x="368" y="14" width="120" height="56" rx="7" fill="var(--secondary)" stroke="var(--warning)" stroke-width="1.4" />
+        <text x="428.0" y="37.0" text-anchor="middle" font-size="10.5" font-weight="700" fill="var(--warning)">Blind arena</text>
+        <text x="428.0" y="54.0" text-anchor="middle" font-size="9" fill="var(--muted-foreground)">A / B only, shuffled</text>
+      </g>
+<g class="ib-node">
+        <rect class="ib-node-box" x="546" y="14" width="120" height="56" rx="7" fill="var(--accent-surface, var(--secondary))" stroke="var(--success)" stroke-width="1.4" />
+        <text x="606.0" y="37.0" text-anchor="middle" font-size="10.5" font-weight="700" fill="var(--success)">Results sheet</text>
+        <text x="606.0" y="54.0" text-anchor="middle" font-size="9" fill="var(--muted-foreground)">win rates + raw JSON</text>
+      </g>
+        <g class="ib-edge">
+          <rect x="131.5" y="20.0" width="56" height="16" rx="8" fill="var(--card)" stroke="var(--border)" stroke-width="0.9" />
+          <text x="159.5" y="31.2" text-anchor="middle" font-size="9" font-weight="600" fill="var(--info)">generate</text>
+        </g>
+<g class="ib-edge">
+          <rect x="312.5" y="20.0" width="50" height="16" rx="8" fill="var(--card)" stroke="var(--border)" stroke-width="0.9" />
+          <text x="337.5" y="31.2" text-anchor="middle" font-size="9" font-weight="600" fill="var(--info)">pair up</text>
+        </g>
+<g class="ib-edge">
+          <rect x="495.5" y="20.0" width="40" height="16" rx="8" fill="var(--card)" stroke="var(--border)" stroke-width="0.9" />
+          <text x="515.5" y="31.2" text-anchor="middle" font-size="9" font-weight="600" fill="var(--success)">copy</text>
+        </g>
+<g class="ib-edge">
+          <rect x="285.5" y="92.0" width="107" height="16" rx="8" fill="var(--card)" stroke="var(--border)" stroke-width="0.9" />
+          <text x="339.0" y="103.2" text-anchor="middle" font-size="9" font-weight="600" fill="var(--success)">learn and iterate</text>
+        </g>
+      </svg>
+    </div>
+    <div class="ib-caption">Claim: the human compares outputs without seeing which approach made them, and the votes flow back to the agent as a sheet plus votes.json for the next revision.</div>
+  </div>
+
+  <section class="ib-picker ib-arena" data-mode="arena" data-arena="{&quot;title&quot;:&quot;Which drawing is better?&quot;,&quot;hideTask&quot;:false,&quot;tags&quot;:[&quot;Better layout&quot;,&quot;Richer illustration&quot;,&quot;Text and data clearer&quot;,&quot;Less clutter&quot;,&quot;Stronger style&quot;],&quot;options&quot;:[{&quot;id&quot;:&quot;t1-layout&quot;,&quot;task&quot;:&quot;01 Latency by region&quot;,&quot;group&quot;:&quot;Layout-first&quot;},{&quot;id&quot;:&quot;t1-icon&quot;,&quot;task&quot;:&quot;01 Latency by region&quot;,&quot;group&quot;:&quot;Icon-heavy&quot;},{&quot;id&quot;:&quot;t1-dense&quot;,&quot;task&quot;:&quot;01 Latency by region&quot;,&quot;group&quot;:&quot;Data-dense&quot;},{&quot;id&quot;:&quot;t2-layout&quot;,&quot;task&quot;:&quot;02 Release timeline&quot;,&quot;group&quot;:&quot;Layout-first&quot;},{&quot;id&quot;:&quot;t2-icon&quot;,&quot;task&quot;:&quot;02 Release timeline&quot;,&quot;group&quot;:&quot;Icon-heavy&quot;},{&quot;id&quot;:&quot;t2-dense&quot;,&quot;task&quot;:&quot;02 Release timeline&quot;,&quot;group&quot;:&quot;Data-dense&quot;}],&quot;ui&quot;:{&quot;emptyCopy&quot;:&quot;Compare a pair first&quot;,&quot;copied&quot;:&quot;Copied&quot;,&quot;fallback&quot;:&quot;Selected — press Ctrl/Cmd+C&quot;,&quot;md&quot;:{&quot;progress&quot;:&quot;Compared {done} / {total}&quot;,&quot;skipped&quot;:&quot; (skipped {n})&quot;,&quot;sep&quot;:&quot;, &quot;,&quot;commentsHead&quot;:&quot;Comments ({n})&quot;,&quot;stats&quot;:&quot;Record per approach&quot;,&quot;rateNote&quot;:&quot;Win rate = (wins + 0.5 × ties) ÷ (wins + losses + ties + both bad); skips do not count and both-bad stays in the denominator.&quot;,&quot;group&quot;:&quot;Approach&quot;,&quot;win&quot;:&quot;Wins&quot;,&quot;loss&quot;:&quot;Losses&quot;,&quot;tie&quot;:&quot;Ties&quot;,&quot;bad&quot;:&quot;Both bad&quot;,&quot;rate&quot;:&quot;Win rate&quot;,&quot;reasons&quot;:&quot;Reasons ticked&quot;,&quot;reasonsNote&quot;:&quot;Tags ticked on decided pairs; a tie credits no one, both bad counts as a loss for both sides.&quot;,&quot;won&quot;:&quot;When it won&quot;,&quot;lost&quot;:&quot;When it lost&quot;,&quot;none&quot;:&quot;none&quot;,&quot;colon&quot;:&quot;: &quot;,&quot;wins&quot;:&quot;{group} wins&quot;,&quot;tie_&quot;:&quot;Tie&quot;,&quot;bad_&quot;:&quot;Both bad&quot;,&quot;skip_&quot;:&quot;Skip&quot;,&quot;raw&quot;:&quot;Raw votes&quot;}}}">
     <div class="ib-pick-top">
         <div class="ib-title">Which drawing is better?</div>
         <div class="ib-note">Pick a side without knowing which approach drew it. Keys: 1 = A, 2 = B, T = tie, B = both bad, S = skip, U = undo. Copy any time.</div>
@@ -1950,7 +2003,7 @@ function createArenaFormatter(cfg) {
 
   function tagList(bag) {
     const items = cfg.tags.filter((t) => bag[t]).sort((a, b) => bag[b] - bag[a]);
-    return items.length ? items.map((t) => `${cell(t)} ×${bag[t]}`).join(", ") : md.none;
+    return items.length ? items.map((t) => `${cell(t)} ×${bag[t]}`).join(md.sep) : md.none;
   }
 
   function verdictText(v) {
@@ -1960,8 +2013,7 @@ function createArenaFormatter(cfg) {
   }
 
   function progressLine(done, total, skipped) {
-    const base = fill(md.progress, { done, total });
-    return skipped ? `${base} (${fill(md.skipped, { n: skipped })})` : base;
+    return fill(md.progress, { done, total }) + (skipped ? fill(md.skipped, { n: skipped }) : "");
   }
 
   function formatMarkdown(votes, total) {
@@ -1982,7 +2034,7 @@ function createArenaFormatter(cfg) {
     const commented = votes.filter((v) => v.comment.trim());
     if (commented.length) {
       out.push(
-        `## ${md.comments} (${commented.length})\n` +
+        `## ${fill(md.commentsHead, { n: commented.length })}\n` +
           commented
             .map((v) => {
               const head = `- ${cell(v.task)} · ${cell(v.left.group)} (${cell(v.left.id)}) vs ${cell(v.right.group)} (${cell(v.right.id)}) → ${verdictText(v)}`;

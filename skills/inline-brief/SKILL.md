@@ -47,4 +47,4 @@ Turn complex systems, diagnostics, comparisons and multi-option user confirmatio
 - `kit/base.css`, `kit/standalone.css`, `kit/runtime/`, `kit/webmcp.js` - inlined into compiled pages (`standalone.css` only with `--standalone`; `webmcp.js` only with `--standalone --webmcp`).
 - `references/` - component DSL, visual grammar, `html_render` contract.
 - `references/lessons.md` - traps that already broke pages, the compiler or packaging; read before adding a component or gate.
-- `examples/` (repository root) - compiled demo pages (architecture flow, repo audit, visual direction picker) with sources.
+- `examples/` (repository root) - compiled demo pages (architecture flow, repo audit, visual direction picker, blind arena) with sources.

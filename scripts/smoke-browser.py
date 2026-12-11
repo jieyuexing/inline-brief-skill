@@ -124,7 +124,7 @@ def arena_leaks(page):
     return page.evaluate("""() => {
       const root = document.querySelector('.ib-arena');
       const cfg = JSON.parse(root.dataset.arena);
-      const secrets = [...new Set(cfg.options.flatMap(o => [o.group, o.id, o.title]))];
+      const secrets = [...new Set(cfg.options.flatMap(o => [o.group, o.id]))];
       const seen = [];
       const walk = (el) => {
         if (el.hidden) return;

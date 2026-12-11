@@ -71,7 +71,7 @@ function createArenaFormatter(cfg) {
 
   function tagList(bag) {
     const items = cfg.tags.filter((t) => bag[t]).sort((a, b) => bag[b] - bag[a]);
-    return items.length ? items.map((t) => `${cell(t)} ×${bag[t]}`).join(", ") : md.none;
+    return items.length ? items.map((t) => `${cell(t)} ×${bag[t]}`).join(md.sep) : md.none;
   }
 
   function verdictText(v) {
@@ -81,8 +81,7 @@ function createArenaFormatter(cfg) {
   }
 
   function progressLine(done, total, skipped) {
-    const base = fill(md.progress, { done, total });
-    return skipped ? `${base} (${fill(md.skipped, { n: skipped })})` : base;
+    return fill(md.progress, { done, total }) + (skipped ? fill(md.skipped, { n: skipped }) : "");
   }
 
   function formatMarkdown(votes, total) {
@@ -103,7 +102,7 @@ function createArenaFormatter(cfg) {
     const commented = votes.filter((v) => v.comment.trim());
     if (commented.length) {
       out.push(
-        `## ${md.comments} (${commented.length})\n` +
+        `## ${fill(md.commentsHead, { n: commented.length })}\n` +
           commented
             .map((v) => {
               const head = `- ${cell(v.task)} · ${cell(v.left.group)} (${cell(v.left.id)}) vs ${cell(v.right.group)} (${cell(v.right.id)}) → ${verdictText(v)}`;

@@ -28,7 +28,7 @@ for (const name of DEMOS) {
     });
     assert.deepEqual(res.errors, []);
     assert.deepEqual(res.warnings, []);
-    assert.ok(res.stats.figures >= (name === "arena-blind-comparison" ? 1 : 2));
+    assert.ok(res.stats.figures >= 2);
     assert.doesNotMatch(res.html, /https?:\/\//i, "output must stay offline and self-contained");
     assert.match(res.html, /viewBox="0 0 \d+ \d+"/);
   });

@@ -81,7 +81,7 @@ function assertBlind(a, where) {
 const errorsOf = (...options) => compileSource(arenaSrc("", options.join("\n    "))).errors;
 const raw = (attrs) => `<ib-option id="a" ${attrs} title="a" src="${IMG}"></ib-option>`;
 
-test("arena static checks: a valid page compiles clean and unknown modes list arena", () => {
+test("arena static checks: a valid page compiles clean", () => {
   const res = compileSource(arenaSrc());
   assert.deepEqual(res.errors, []);
   assert.deepEqual(res.warnings, []);
@@ -161,6 +161,14 @@ test("arena markup: no filter bar, group badge or id badge, and the media pool i
   assert.match(section, /<kbd>U<\/kbd>/);
 });
 
+test("arena media: pictures default to contain so tall images are never cropped; fit can be set explicitly", () => {
+  const html = (fit) => compileSource(arenaSrc("", [opt("a", "T", "X", fit), opt("b", "T", "Y", fit)].join("\n    "))).html;
+  const pool = (h) => h.slice(h.indexOf('class="ib-arena-pool"'));
+  assert.equal((pool(html("")).match(/<img class="ib-fit-contain"/g) || []).length, 2);
+  assert.equal((pool(html(' fit="cover"')).match(/<img src=/g) || []).length, 2);
+  assert.equal((pool(html(' fit="pixel"')).match(/<img class="ib-fit-pixel"/g) || []).length, 2);
+});
+
 test("arena runtime assembly: arena-only pages skip the classic picker modules and vice versa", () => {
   const arena = compileSource(arenaSrc()).html;
   assert.match(arena, /createArenaFormatter/);
@@ -205,8 +213,6 @@ test("arena blind: ids, titles and groups never reach the visible DOM before, du
   assertBlind(a, "zoom open");
   await a.vote("tie");
   assertBlind(a, "next pair");
-  const shown = compileSource(arenaSrc());
-  assert.deepEqual(shown.errors, []);
   assert.equal(arenaPage(arenaSrc(), { seed: 3 }).q("[data-arena-task]").textContent.startsWith("Task "), true);
 });
 
@@ -240,11 +246,7 @@ test("arena shortcuts: 1 / 2 / T / B / S / U work, typing in the comment box and
   assert.equal(a.state().progress.done, 0);
 
   const sequence = [["1", "left"], ["2", "right"], ["T", "tie"], ["b", "both_bad"]];
-  const got = [];
-  for (const [key] of sequence) {
-    await a.key(key);
-    got.push(key);
-  }
+  for (const [key] of sequence) await a.key(key);
   assert.equal(a.state().finished, true);
   const verdicts = JSON.parse(a.state().summary.split("```json\n")[1].split("\n```")[0]).map((v) => v.verdict);
   assert.deepEqual(verdicts, ["left", "right", "tie", "both_bad"]);

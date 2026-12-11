@@ -967,12 +967,12 @@ const ARENA_TEXT = {
     verdicts: "判定",
     reasons: "原因（可多选）",
     comment: "评论（选填，复制时带出）",
-    progress: "已比 {done} / {total}",
-    skipped: "跳过 {n}",
     finished: "全部比完，点「复制结果」交回给 Agent。",
     md: {
       progress: "已比 {done} / {total}",
-      skipped: "跳过 {n}",
+      skipped: "（跳过 {n}）",
+      sep: "、",
+      commentsHead: "评论（{n}）",
       stats: "各做法战绩",
       rateNote: "胜率 = (胜 + 0.5×平) ÷ (胜+负+平+都差)，跳过不计；都差计入分母。",
       group: "做法",
@@ -987,7 +987,6 @@ const ARENA_TEXT = {
       lost: "输时",
       none: "无",
       colon: "：",
-      comments: "评论",
       wins: "{group} 胜",
       tie_: "平",
       bad_: "都差",
@@ -1017,12 +1016,12 @@ const ARENA_TEXT = {
     verdicts: "Verdict",
     reasons: "Reasons (pick any)",
     comment: "Comment (optional, included on copy)",
-    progress: "Compared {done} / {total}",
-    skipped: "skipped {n}",
     finished: "All pairs compared. Press Copy results and hand the sheet back to the agent.",
     md: {
       progress: "Compared {done} / {total}",
-      skipped: "skipped {n}",
+      skipped: " (skipped {n})",
+      sep: ", ",
+      commentsHead: "Comments ({n})",
       stats: "Record per approach",
       rateNote: "Win rate = (wins + 0.5 × ties) ÷ (wins + losses + ties + both bad); skips do not count and both-bad stays in the denominator.",
       group: "Approach",
@@ -1037,7 +1036,6 @@ const ARENA_TEXT = {
       lost: "When it lost",
       none: "none",
       colon: ": ",
-      comments: "Comments",
       wins: "{group} wins",
       tie_: "Tie",
       bad_: "Both bad",
@@ -1097,8 +1095,8 @@ function renderArena(attrs, parsed, line, ctx) {
     title: attrs.title || "",
     hideTask: "hide-task" in attrs,
     tags,
-    options: parsed.map((o) => ({ id: o.id, title: o.title, task: o.task, group: o.group })),
-    ui: { ...t, defaultTags: undefined },
+    options: parsed.map((o) => ({ id: o.id, task: o.task, group: o.group })),
+    ui: { emptyCopy: t.emptyCopy, copied: t.copied, fallback: t.fallback, md: t.md },
   };
   const slot = (k, label) => `<div class="ib-arena-slot">
         <div class="ib-pick-media ib-arena-media">
@@ -1119,7 +1117,8 @@ function renderArena(attrs, parsed, line, ctx) {
     .join("\n        ");
   const pool = parsed
     .map((o, i) => {
-      const fitCls = o.fit === "pixel" ? "ib-fit-pixel" : o.fit === "contain" ? "ib-fit-contain" : "";
+      // Unlike the card pickers, arena defaults to contain: cropping tall pictures would bias the comparison.
+      const fitCls = o.attrs.fit === undefined || o.fit === "contain" ? "ib-fit-contain" : o.fit === "pixel" ? "ib-fit-pixel" : "";
       const inner = o.resolvedSrc
         ? `<img${fitCls ? ` class="${fitCls}"` : ""} src="${escHtml(o.resolvedSrc)}" alt="" />`
         : `<div class="ib-pick-preview">${o.previewHtml}</div>`;
