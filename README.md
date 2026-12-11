@@ -45,6 +45,7 @@ Raw HTML and SVG written by an LLM for an inline preview tends to fail in the sa
 | Page | Components | Source |
 | --- | --- | --- |
 | [`visual-direction-picker.html`](examples/visual-direction-picker.html) | Interactive `<ib-picker>` triage board (local PNG inlining + theme-native SVG wireframes, category filter pills, ★ Shortlist / ✕ Skip, 1-click copy summary) + linked effort bars | [`.src.html`](examples/visual-direction-picker.src.html) |
+| [`arena-blind-comparison.html`](examples/arena-blind-comparison.html) | `<ib-picker mode="arena">` blind pairwise board: 2 tasks x 3 approaches drawn as illustrative inline SVGs, shuffled pairs labelled only A / B, shortcuts `1` `2` `T` `B` `S` `U`, reason tags, comment, win-rate sheet + raw JSON votes | [`.src.html`](examples/arena-blind-comparison.src.html) |
 | [`cache-read-path.html`](examples/cache-read-path.html) | KPIs, flow with back edges, stepper linked to the flow, Cold vs. Warm swimlanes, latency bars | [`.src.html`](examples/cache-read-path.src.html) |
 | [`repo-health-audit.html`](examples/repo-health-audit.html) | KPIs, trend chart with milestone marks, causal-loop flow, module-size bars, folded method | [`.src.html`](examples/repo-health-audit.src.html) |
 
@@ -121,7 +122,7 @@ The repository also ships an [Agent Plugins 1.0](https://agent-plugins.org) `plu
 | `<ib-flow>` / `<ib-node>` / `<ib-edge>` | grid-placed, auto-routed diagram with labeled and back edges |
 | `<ib-lanes>` / `<ib-lane>` / `<ib-step>` | sequential swimlanes with `action`, `gate`, `break` steps |
 | `<ib-stepper>` / `<ib-stage>` | step-through player that highlights elements by `focus` key |
-| `<ib-picker>` / `<ib-option>` / `<ib-preview>` | interactive visual confirmation & batch-review board (`triage` / `multi` / `single` / `review`: 3-state Approve/Revise/Drop, multi-line per-card notes, optional overall note, structured Markdown export), auto group filters, zoom & A/B compare dialog, budgeted local image inlining, copyable summary with plain-text fallback |
+| `<ib-picker>` / `<ib-option>` / `<ib-preview>` | interactive visual confirmation & batch-review board (`triage` / `multi` / `single` / `review`: 3-state Approve/Revise/Drop, multi-line per-card notes, optional overall note, structured Markdown export; `arena`: blind A/B pair comparison with keyboard shortcuts, reason tags, win rates and a raw-votes JSON block), auto group filters, zoom & A/B compare dialog, budgeted local image inlining, copyable summary with plain-text fallback |
 | `<ib-grid>`, `<ib-details>` | two-column wrapper, folded reference block |
 
 Full attribute reference: [`components.md`](skills/inline-brief/references/components.md).

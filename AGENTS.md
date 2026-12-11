@@ -31,7 +31,7 @@ Guidance for coding agents that install or use this repository. Humans: see [REA
 
 ```
 skills/inline-brief/   SKILL.md, references/ (incl. lessons.md), kit/ (base.css, standalone.css, runtime/, webmcp.js), scripts/compile.mjs
-examples/              three demo sources (flow, audit, visual picker) and their compiled pages
+examples/              four demo sources (flow, audit, visual picker, blind arena) and their compiled pages
 test/                  node:test suites (no dependencies): compiler, generative, skill/manifest checks
 scripts/               repository tooling only: browser smoke test, README clip recorder, T3 theme snapshot
 ```

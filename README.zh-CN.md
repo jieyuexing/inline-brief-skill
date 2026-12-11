@@ -45,6 +45,7 @@
 | 页面 | 组件 | 源码 |
 | --- | --- | --- |
 | [`visual-direction-picker.html`](examples/visual-direction-picker.html) | 交互式 `<ib-picker>` 选型板（本地 PNG 编译期内联 + 主题原生 SVG 线框、分组筛选、★ 心仪 / ✕ 排除、一键复制挑选结果）＋联动柱图 | [`.src.html`](examples/visual-direction-picker.src.html) |
+| [`arena-blind-comparison.html`](examples/arena-blind-comparison.html) | `<ib-picker mode="arena">` 盲选成对比较：2 个题目 × 3 种做法（内联 SVG 示意图），随机配对、只标 A / B，快捷键 `1` `2` `T` `B` `S` `U`，原因标签与评论，复制出胜率表和原始 JSON 投票 | [`.src.html`](examples/arena-blind-comparison.src.html) |
 | [`cache-read-path.html`](examples/cache-read-path.html) | KPI、带回退连线的流程图、与流程图联动的步进器、冷/热读泳道、延迟柱图 | [`.src.html`](examples/cache-read-path.src.html) |
 | [`repo-health-audit.html`](examples/repo-health-audit.html) | KPI、带里程碑标注的趋势图、因果闭环流程图、模块体量柱图、折叠的方法说明 | [`.src.html`](examples/repo-health-audit.src.html) |
 
@@ -101,7 +102,7 @@ mkdir -p .agents/skills && cp -R inline-brief-skill/skills/inline-brief .agents/
 | `<ib-flow>` / `<ib-node>` / `<ib-edge>` | 网格定位、自动布线的流程图，支持带标签连线与回退连线 |
 | `<ib-lanes>` / `<ib-lane>` / `<ib-step>` | 顺序泳道，步骤类型 `action`、`gate`、`break` |
 | `<ib-stepper>` / `<ib-stage>` | 分步播放器，按 `focus` 键联动高亮 |
-| `<ib-picker>` / `<ib-option>` / `<ib-preview>` | 可视化筛选与逐项批量审批面板（`triage` / `multi` / `single` / `review`：通过/需改/删掉三态、多行批注、可选全局总评、结构化 Markdown 审批单复制），自动分组过滤、点击放大左右对比、带总体积预算的本地图片内联、沙箱纯文本兜底 |
+| `<ib-picker>` / `<ib-option>` / `<ib-preview>` | 可视化筛选与逐项批量审批面板（`triage` / `multi` / `single` / `review`：通过/需改/删掉三态、多行批注、可选全局总评、结构化 Markdown 审批单复制；`arena`：盲选成对比较，只标 A / B，快捷键判定、原因标签、各做法胜率与原始投票 JSON），自动分组过滤、点击放大左右对比、带总体积预算的本地图片内联、沙箱纯文本兜底 |
 | `<ib-grid>`、`<ib-details>` | 双栏容器、折叠参考块 |
 
 `<ib-trend>` 示例：

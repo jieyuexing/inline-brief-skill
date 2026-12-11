@@ -113,7 +113,7 @@ Lets the user filter candidates by category, mark choices directly on screen, an
 ```
 
 - Needs at least 2 `<ib-option>` children. Every `<ib-option>` requires a unique `id` (within the picker) and a `title`.
-- `mode` is `triage` (default: `★ Shortlist` / `✕ Skip`), `multi` (`✓ Select`), `single` (`◉ Choose`), or `review` (`✓ Approve` / `✎ Revise` / `✕ Drop`, see below). UI labels localize automatically when `<ib-page lang="zh...">` is set. `copy-label` overrides the Copy button text.
+- `mode` is `triage` (default: `★ Shortlist` / `✕ Skip`), `multi` (`✓ Select`), `single` (`◉ Choose`), `review` (`✓ Approve` / `✎ Revise` / `✕ Drop`, see below), or `arena` (blind pairwise comparison, see below). UI labels localize automatically when `<ib-page lang="zh...">` is set. `copy-label` overrides the Copy button text.
 - `cols` is `2` (default, collapses to 1 column at `<= 560px`) or `3`.
 - `group` (optional): when at least 2 distinct groups exist, the compiler auto-renders a category filter pill bar (`All (N)` + one pill per group).
 - Visual thumbnail (optional — omit both `src` and `<ib-preview>` for clean text/decision cards):
@@ -133,6 +133,7 @@ Lets the user filter candidates by category, mark choices directly on screen, an
 | `multi` | pick any number of items | `✓ Select`, one-line note | one line: `Selected: …` |
 | `single` | pick exactly one | `◉ Choose`, one-line note | one line: `Selected: …` |
 | `review` | approve every slide, page or asset one by one and hand the decisions back to an agent | `✓ Approve` / `✎ Revise` / `✕ Drop`, multi-line comment, plus one overall comment | a Markdown review sheet |
+| `arena` | iterate a skill or prompt: several approaches answer the same tasks and the human compares outputs without knowing which approach made which | one pair at a time labelled only `A` / `B`; `A wins` / `Tie` / `Both bad` / `B wins` / `Skip`, reason tags, one comment | a Markdown results sheet ending in a raw-votes JSON block |
 
 ### `mode="review"` - batch approval
 
@@ -147,6 +148,25 @@ Lets the user filter candidates by category, mark choices directly on screen, an
 - An overall comment box sits above the bar. The bar shows counts only (`Approve 3 · Revise 2 · Drop 1 · Pending 6`); Copy works as soon as any card is marked or any comment, card or overall, is written.
 - Copy produces Markdown in a fixed order, skipping empty groups: picker title, `## Overall`, `## Revise (n)`, `## Drop (n)`, `## Approve (n)`, `## Notes only (n)`. Each item is `- <id> <title>`; every comment line is quoted with `>` so it can never forge a heading or an item. Chinese pages use `总体意见 / 需改 / 删掉 / 通过 / 仅备注`.
 - With `--standalone --webmcp`, `propose_decision` accepts `approve`, `revise`, `drop` or `clear` and the Human Priority Lock protects every card the human marked or commented on. `get_picker_state` also returns `overallNote` and the Markdown sheet as `summary`; the overall comment is human-only and agents cannot write it.
+
+### `mode="arena"` - blind pairwise comparison
+
+```html
+<ib-picker mode="arena" title="Infographic style blind test" tags="Better layout|Richer illustration|Text and data clearer|Less clutter|Stronger style|Wrong numbers or typos|Overlapping or clipped labels|Low contrast">
+  <ib-option id="t03-a" task="03 Liver chip" group="Approach A" title="Liver chip, approach A" src="imgs/t03-a.webp" fit="contain"></ib-option>
+  <ib-option id="t03-b" task="03 Liver chip" group="Approach B" title="Liver chip, approach B" src="imgs/t03-b.webp" fit="contain"></ib-option>
+  <ib-option id="t03-c" task="03 Liver chip" group="Approach C" title="Liver chip, approach C" src="imgs/t03-c.webp" fit="contain"></ib-option>
+  <!-- more tasks, each with one candidate per approach -->
+</ib-picker>
+```
+
+- Attributes. `task` (required): candidates of one task are paired with each other. `group` (required): the approach that produced the candidate; never shown while voting. `id`, `title`, `src` / `<ib-preview>` and `fit` work as in other modes, but `src` or `<ib-preview>` is required (nothing to compare otherwise). Picker `tags` is `a|b|c` (optional; omitted gives 8 built-in reasons: layout, illustration, text and data clarity, clutter, style, wrong numbers or typos, overlapping or clipped labels, low contrast; they localize with `<ib-page lang>`), `hide-task` drops the task name above the pair, `copy-label` renames Copy. `badge`, `sub`, option body text, `focus` and `cols` are ignored (a warning is printed for the first three).
+- Pairing. Every task contributes all C(k,2) pairs of its different groups. Pair order and left/right sides are shuffled each time the page opens. Only the labels `A` and `B` are shown: no id, title, group, badge or filter bar, in the visible text, `alt`, `title` and `aria-*` alike. Clicking a picture opens the zoom dialog, which shows only `A` / `B` and steps between the two.
+- Verdicts and keys. `A wins` `1`, `Tie` `T`, `Both bad` `B`, `B wins` `2`, `Skip` `S`, plus `Undo` `U` (reopens the previous pair with its tags and comment). A verdict moves to the next pair and clears tags and comment. Keys are page-wide, so a page may hold only one arena; they are ignored while typing in a field, with Ctrl/Cmd/Alt held, on key repeat and while the zoom dialog is open. The reason tags (multi-select pills) and a two-line comment belong to the pair being judged. Progress reads `Compared 12 / 40` (skips are counted as handled and shown as `(skipped n)`). Copy works at any moment after the first verdict.
+- Copied Markdown, in this order. (1) Per approach `Wins / Losses / Ties / Both bad / Win rate`, best first. Win rate = (wins + 0.5 x ties) / (wins + losses + ties + both bad): a tie is half a win, both-bad stays in the denominator and credits nobody, skips are excluded. (2) Per approach the ticked tags with counts: `When it won` (tags of pairs it won) and `When it lost` (tags of pairs it lost, both-bad included for both sides); tags ticked on a tie belong to no side and appear only in the raw votes. (3) Every pair with a comment, now revealing task, approach names and ids, with the comment quoted line by line with `>`. (4) A final ```` ```json ```` block with the raw votes, one line each: `task`, `left` / `right` (`id`, `group`), `verdict` (`left`, `right`, `tie`, `both_bad`, `skip`), `winner` (group or `null`), `tags`, `comment`. Backticks inside it are written as `\u0060`, so a comment can never close the fence. Agents save that block as `votes.json`.
+- State lives in memory only (no `localStorage`): Copy before closing the page. If the sandbox blocks the clipboard, the usual selected plain-text box appears and is hidden again by the next verdict.
+- `--standalone --webmcp`: `get_picker_state` returns `progress` (`done`, `total`, `skipped`), `finished`, `current` (the pair being judged, with groups; agents only read), per-approach `groups` stats and the Markdown as `summary`. `propose_decision` always fails with `error: "arena_blind_only"` and `set_picker_filter` with `no_filter`: only the human votes.
+- Static checks (each reports a line number): every option has `task`, `group` and an image or preview; every task has at least 2 different groups; a group appears once per task; `tags`, when written, is not empty after splitting on `|`; at most one arena per page. Put approach names in `group` only: never in `title`, `alt` or the image itself, and never let the pictures carry a visible watermark or label that identifies the approach.
 
 ## 8. `<ib-grid>` - two-column wrapper
 

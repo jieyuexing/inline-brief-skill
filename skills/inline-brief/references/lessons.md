@@ -11,6 +11,13 @@ Traps `inline-brief` has hit or is easy to hit, and what avoids them. Check this
 - **The sandbox cannot write the clipboard.** `navigator.clipboard.writeText` rejects and `execCommand("copy")` returns false inside the iframe. The picker reveals a selected read-only `<textarea>` so one Ctrl/Cmd+C copies the summary; never rely on the clipboard alone.
 - **Image budget.** Each inlined image is capped at 2 MiB, and the page total warns above 1.5 MiB raw and fails above 6 MiB raw (~8 MiB base64), well under T3's 25 MiB cap and 6-second measurement timeout. Resize thumbnails to <= 640px or convert them to WebP.
 
+## Picker
+
+- **A blind UI leaks through attributes, not just text.** `alt`, `title`, `aria-label` and a copy-fallback textarea all reach readers and screen readers. `mode="arena"` keeps candidate metadata in a data attribute plus a hidden media pool keyed by index, sets `alt` only to `A` / `B` at render time, never reuses the card or dialog templates that print ids and titles, and the tests scan the visible DOM after every verdict (`test/arena.test.mjs`, `scripts/smoke-browser.py`).
+- **Single-key shortcuts need guards.** Ignore `Ctrl/Cmd/Alt` combinations (⌘S, ⌘B, Ctrl+1 are browser or host shortcuts), `INPUT` / `TEXTAREA` / `SELECT`, key repeat and an open modal dialog, or typing a comment votes. A one-key verdict that auto-advances also needs an undo.
+- **User text can close a Markdown fence.** Comments are quoted line by line with `>`, but the raw-votes JSON sits in a fence, so backticks are escaped to `\u0060` (still valid JSON). Table cells and list heads collapse to one line and escape `|`.
+- **A JSON `<script>` data block runs in the test DOM.** `test/support.mjs` executes every `<script>` it finds, so structured data goes in an escaped `data-*` attribute instead.
+
 ## Compiler
 
 - **Entities decode once.** `&amp;lt;` must stay the literal text `&lt;`; decoding it twice turned it into `<`. Decode in a single regex pass.

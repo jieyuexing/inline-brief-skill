@@ -1,6 +1,6 @@
 # inline-brief-skill
 
-> Agent skill and zero-dependency Node compiler that turns a short `<ib-*>` source file into a self-contained HTML page — theme-native for T3 Code's inline `html_preview` / `html_render` tools by default, or `--standalone` (`--theme auto|dark|light`) with built-in Dark/Light themes for Claude Code, Codex, Cursor, and any browser. Components: KPI strip, line/area trend chart with milestone marks, zero-baseline bars, auto-routed flow diagrams, swimlanes, step-through player, and interactive visual option picker (`<ib-picker>` with category filters, local image inlining, and one-click copyable selection summary). Statically enforces the offline and sandbox contract. Unofficial community skill; not affiliated with or endorsed by T3 Tools Inc.
+> Agent skill and zero-dependency Node compiler that turns a short `<ib-*>` source file into a self-contained HTML page — theme-native for T3 Code's inline `html_preview` / `html_render` tools by default, or `--standalone` (`--theme auto|dark|light`) with built-in Dark/Light themes for Claude Code, Codex, Cursor, and any browser. Components: KPI strip, line/area trend chart with milestone marks, zero-baseline bars, auto-routed flow diagrams, swimlanes, step-through player, and interactive visual option picker (`<ib-picker>` with category filters, local image inlining, and one-click copyable selection summary, plus a blind A/B arena mode for iterating prompts and skills). Statically enforces the offline and sandbox contract. Unofficial community skill; not affiliated with or endorsed by T3 Tools Inc.
 
 ## Start here
 
@@ -19,6 +19,7 @@
 - [cache-read-path.src.html](https://github.com/jieyuexing/inline-brief-skill/blob/main/examples/cache-read-path.src.html)
 - [repo-health-audit.src.html](https://github.com/jieyuexing/inline-brief-skill/blob/main/examples/repo-health-audit.src.html)
 - [visual-direction-picker.src.html](https://github.com/jieyuexing/inline-brief-skill/blob/main/examples/visual-direction-picker.src.html)
+- [arena-blind-comparison.src.html](https://github.com/jieyuexing/inline-brief-skill/blob/main/examples/arena-blind-comparison.src.html)
 
 ## Optional
 
