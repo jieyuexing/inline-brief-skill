@@ -11,7 +11,7 @@ import { loadPage } from "./support.mjs";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const CLI = join(ROOT, "skills/inline-brief/scripts/compile.mjs");
-const DEMOS = ["cache-read-path", "repo-health-audit", "visual-direction-picker"];
+const DEMOS = ["cache-read-path", "repo-health-audit", "visual-direction-picker", "arena-blind-comparison"];
 
 const page = (body) => `<ib-page title="T">${body}</ib-page>`;
 const trend = (attrs, points) => page(`<ib-trend ${attrs}>${points}</ib-trend>`);
@@ -28,7 +28,7 @@ for (const name of DEMOS) {
     });
     assert.deepEqual(res.errors, []);
     assert.deepEqual(res.warnings, []);
-    assert.ok(res.stats.figures >= 2);
+    assert.ok(res.stats.figures >= (name === "arena-blind-comparison" ? 1 : 2));
     assert.doesNotMatch(res.html, /https?:\/\//i, "output must stay offline and self-contained");
     assert.match(res.html, /viewBox="0 0 \d+ \d+"/);
   });
@@ -1334,7 +1334,7 @@ test("picker review: unknown mode is rejected with its source line and the valid
   </ib-picker>
 </ib-page>`);
   assert.ok(
-    res.errors.includes('line 2 <ib-picker>: unknown mode="approve-all" (expected triage, multi, single, review)'),
+    res.errors.includes('line 2 <ib-picker>: unknown mode="approve-all" (expected triage, multi, single, review, arena)'),
     res.errors.join("\n")
   );
 });

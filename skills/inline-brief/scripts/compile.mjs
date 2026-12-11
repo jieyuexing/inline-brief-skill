@@ -20,16 +20,20 @@ const RUNTIME_FILES = [
   "picker-format.js",
   "picker-dialog.js",
   "picker.js",
+  "picker-arena-format.js",
+  "picker-arena.js",
   "theme.js",
 ];
 
 export function assembleRuntime(options) {
   const files = options
     ? [
-        ...(options.hasStepper || options.hasPicker ? ["behaviors.js"] : []),
+        ...(options.hasStepper || options.hasPicker || options.hasArena ? ["behaviors.js"] : []),
         "focus.js",
         ...(options.hasStepper ? ["stepper.js"] : []),
-        ...(options.hasPicker ? ["picker-format.js", "picker-dialog.js", "picker.js"] : []),
+        ...(options.hasPicker || options.hasArena ? ["picker-format.js"] : []),
+        ...(options.hasPicker ? ["picker-dialog.js", "picker.js"] : []),
+        ...(options.hasArena ? ["picker-arena-format.js", "picker-arena.js"] : []),
         ...(options.standalone ? ["theme.js"] : []),
       ]
     : RUNTIME_FILES;
@@ -38,7 +42,7 @@ export function assembleRuntime(options) {
 }
 
 // Single version source for every install path (copied skill directories ship without package.json).
-export const VERSION = "0.5.0";
+export const VERSION = "0.6.0";
 const VALID_THEMES = new Set(["auto", "dark", "light"]);
 
 const TONE_STROKE = {
@@ -68,7 +72,7 @@ const TONE_EDGE = {
 const VALID_TONES = new Set(["neutral", "info", "ok", "warn", "danger"]);
 const VALID_KINDS = new Set(["action", "gate", "break"]);
 const VALID_CURVES = new Set(["auto", "top", "bottom"]);
-const VALID_PICK_MODES = new Set(["triage", "multi", "single", "review"]);
+const VALID_PICK_MODES = new Set(["triage", "multi", "single", "review", "arena"]);
 const VALID_PICK_FITS = new Set(["cover", "contain", "pixel"]);
 const VALID_PICK_COLS = new Set(["2", "3"]);
 const LOCAL_IMAGE_MIMES = {
@@ -890,11 +894,294 @@ function resolvePickerImageSrc(rawSrc, line, ctx) {
   return `data:${mime};base64,${b64}`;
 }
 
+function parsePickerOptions(options, ctx) {
+  const seenIds = new Set();
+  const groupCounts = new Map();
+  const parsed = options.map((opt) => {
+    const id = (opt.attrs.id || "").trim();
+    const title = (opt.attrs.title || "").trim();
+    const group = (opt.attrs.group || "").trim();
+    const tone = validateTone(opt.attrs.tone, opt.line, "ib-option", ctx);
+    let fit = opt.attrs.fit === undefined ? "cover" : opt.attrs.fit;
+    if (!VALID_PICK_FITS.has(fit)) {
+      ctx.errors.push(`line ${opt.line} <ib-option>: unknown fit="${fit}" (expected cover, contain, pixel)`);
+      fit = "cover";
+    }
+    if (!id) {
+      ctx.errors.push(`line ${opt.line} <ib-option>: missing required id attribute`);
+    } else if (seenIds.has(id)) {
+      ctx.errors.push(`line ${opt.line} <ib-option id="${id}">: duplicate option id in <ib-picker>`);
+    } else {
+      seenIds.add(id);
+    }
+    if (!title) {
+      ctx.errors.push(`line ${opt.line} <ib-option${id ? ` id="${id}"` : ""}>: missing required title attribute`);
+    }
+    if (group) {
+      groupCounts.set(group, (groupCounts.get(group) || 0) + 1);
+    }
+
+    const previewRe = new RegExp(`<ib-preview\\b${ATTR_SRC}>([\\s\\S]*?)<\\/ib-preview>`, "g");
+    const previews = [];
+    const descHtml = opt.inner
+      .replace(previewRe, (_, _rawAttrs, previewBody) => {
+        previews.push(previewBody.trim());
+        return "";
+      })
+      .trim();
+
+    if (previews.length > 1) {
+      ctx.errors.push(`line ${opt.line} <ib-option${id ? ` id="${id}"` : ""}>: at most one <ib-preview> is allowed per option`);
+    }
+    if (opt.attrs.src && previews.length > 0) {
+      ctx.errors.push(`line ${opt.line} <ib-option${id ? ` id="${id}"` : ""}>: specify either src or <ib-preview>, not both`);
+    }
+
+    const resolvedSrc = opt.attrs.src ? resolvePickerImageSrc(opt.attrs.src, opt.line, ctx) : "";
+    return {
+      ...opt,
+      id,
+      title,
+      group,
+      tone,
+      fit,
+      resolvedSrc,
+      previewHtml: previews[0] || "",
+      descHtml,
+    };
+  });
+  return { parsed, groupCounts };
+}
+
+const ARENA_TEXT = {
+  zh: {
+    defaultTags: ["布局更好", "插图更丰富", "文字数据更清楚", "更少杂乱", "风格更强", "数字或错字", "标签重叠或截断", "对比度低"],
+    votes: { left: "A 胜", tie: "平", both_bad: "都差", right: "B 胜", skip: "跳过" },
+    undo: "↶ 撤销",
+    copy: "复制结果",
+    copied: "已复制",
+    fallback: "已选中，按 ⌘C 复制",
+    emptyCopy: "先比一对再复制",
+    zoom: "⤢ 放大",
+    zoomOne: "放大",
+    verdicts: "判定",
+    reasons: "原因（可多选）",
+    comment: "评论（选填，复制时带出）",
+    progress: "已比 {done} / {total}",
+    skipped: "跳过 {n}",
+    finished: "全部比完，点「复制结果」交回给 Agent。",
+    md: {
+      progress: "已比 {done} / {total}",
+      skipped: "跳过 {n}",
+      stats: "各做法战绩",
+      rateNote: "胜率 = (胜 + 0.5×平) ÷ (胜+负+平+都差)，跳过不计；都差计入分母。",
+      group: "做法",
+      win: "胜",
+      loss: "负",
+      tie: "平",
+      bad: "都差",
+      rate: "胜率",
+      reasons: "勾选原因",
+      reasonsNote: "胜负里勾的标签；平局的标签不归任何一方，都差的标签两边都算输。",
+      won: "赢时",
+      lost: "输时",
+      none: "无",
+      colon: "：",
+      comments: "评论",
+      wins: "{group} 胜",
+      tie_: "平",
+      bad_: "都差",
+      skip_: "跳过",
+      raw: "原始投票",
+    },
+  },
+  en: {
+    defaultTags: [
+      "Better layout",
+      "Richer illustration",
+      "Text and data clearer",
+      "Less clutter",
+      "Stronger style",
+      "Wrong numbers or typos",
+      "Overlapping or clipped labels",
+      "Low contrast",
+    ],
+    votes: { left: "A wins", tie: "Tie", both_bad: "Both bad", right: "B wins", skip: "Skip" },
+    undo: "↶ Undo",
+    copy: "Copy results",
+    copied: "Copied",
+    fallback: "Selected — press Ctrl/Cmd+C",
+    emptyCopy: "Compare a pair first",
+    zoom: "⤢ Zoom",
+    zoomOne: "Zoom",
+    verdicts: "Verdict",
+    reasons: "Reasons (pick any)",
+    comment: "Comment (optional, included on copy)",
+    progress: "Compared {done} / {total}",
+    skipped: "skipped {n}",
+    finished: "All pairs compared. Press Copy results and hand the sheet back to the agent.",
+    md: {
+      progress: "Compared {done} / {total}",
+      skipped: "skipped {n}",
+      stats: "Record per approach",
+      rateNote: "Win rate = (wins + 0.5 × ties) ÷ (wins + losses + ties + both bad); skips do not count and both-bad stays in the denominator.",
+      group: "Approach",
+      win: "Wins",
+      loss: "Losses",
+      tie: "Ties",
+      bad: "Both bad",
+      rate: "Win rate",
+      reasons: "Reasons ticked",
+      reasonsNote: "Tags ticked on decided pairs; a tie credits no one, both bad counts as a loss for both sides.",
+      won: "When it won",
+      lost: "When it lost",
+      none: "none",
+      colon: ": ",
+      comments: "Comments",
+      wins: "{group} wins",
+      tie_: "Tie",
+      bad_: "Both bad",
+      skip_: "Skip",
+      raw: "Raw votes",
+    },
+  },
+};
+
+// Blind pairwise comparison board. Candidate metadata (task, group) lives in a data attribute and a
+// hidden media pool keyed by index, so the visible DOM never carries a group, id or title.
+function renderArena(attrs, parsed, line, ctx) {
+  const optLabel = (o) => `<ib-option${o.id ? ` id="${o.id}"` : ""}>`;
+  ctx.arenaCount += 1;
+  if (ctx.arenaCount > 1) {
+    ctx.errors.push(`line ${line} <ib-picker>: only one mode="arena" picker is allowed per page (the keyboard shortcuts are page-wide)`);
+  }
+  ctx.hasArena = true;
+  const t = /^zh\b/i.test(ctx.lang || "") ? ARENA_TEXT.zh : ARENA_TEXT.en;
+
+  let tags = t.defaultTags;
+  if (attrs.tags !== undefined) {
+    tags = [...new Set(attrs.tags.split("|").map((x) => x.replace(/\s+/g, " ").trim()).filter(Boolean))];
+    if (!tags.length) {
+      ctx.errors.push(`line ${line} <ib-picker>: tags is empty (use "a|b|c", or omit tags for the built-in reasons)`);
+      tags = t.defaultTags;
+    }
+  }
+
+  const taskGroups = new Map();
+  for (const o of parsed) {
+    const task = (o.attrs.task || "").trim();
+    o.task = task;
+    if (!task) ctx.errors.push(`line ${o.line} ${optLabel(o)}: mode="arena" requires a task attribute (candidates of one task are paired with each other)`);
+    if (!o.group) ctx.errors.push(`line ${o.line} ${optLabel(o)}: mode="arena" requires a group attribute (the approach that produced this candidate)`);
+    if (!o.attrs.src && !o.previewHtml) {
+      ctx.errors.push(`line ${o.line} ${optLabel(o)}: mode="arena" needs a src image or an <ib-preview> to compare`);
+    }
+    if (o.attrs.badge || o.attrs.sub || o.descHtml) {
+      ctx.warnings.push(`line ${o.line} ${optLabel(o)}: badge, sub and body text are never shown in mode="arena" (blind comparison)`);
+    }
+    if (!task || !o.group) continue;
+    const groups = taskGroups.get(task) || { line: o.line, seen: new Set() };
+    if (groups.seen.has(o.group)) {
+      ctx.errors.push(`line ${o.line} ${optLabel(o)}: group "${o.group}" appears twice in task "${task}" (one candidate per approach and task)`);
+    }
+    groups.seen.add(o.group);
+    taskGroups.set(task, groups);
+  }
+  for (const [task, { line: first, seen }] of taskGroups) {
+    if (seen.size < 2) {
+      ctx.errors.push(`line ${first} <ib-picker>: task "${task}" has ${seen.size} group (mode="arena" needs at least 2 different groups per task)`);
+    }
+  }
+
+  const cfg = {
+    title: attrs.title || "",
+    hideTask: "hide-task" in attrs,
+    tags,
+    options: parsed.map((o) => ({ id: o.id, title: o.title, task: o.task, group: o.group })),
+    ui: { ...t, defaultTags: undefined },
+  };
+  const slot = (k, label) => `<div class="ib-arena-slot">
+        <div class="ib-pick-media ib-arena-media">
+          <div class="ib-arena-view" data-arena-view="${k}" data-arena-zoom="${k}"></div>
+          <span class="ib-pick-id" aria-hidden="true">${label}</span>
+          <button type="button" class="ib-pick-zoom" data-arena-zoom="${k}" aria-label="${escHtml(t.zoomOne)} ${label}">${escHtml(t.zoom)}</button>
+        </div>
+      </div>`;
+  const keys = { left: "1", tie: "T", both_bad: "B", right: "2", skip: "S" };
+  const voteButtons = Object.keys(keys)
+    .map(
+      (v) =>
+        `<button type="button" class="ib-pick-btn ib-arena-vote ib-arena-vote-${v}" data-arena-vote="${v}">${escHtml(t.votes[v])} <kbd>${keys[v]}</kbd></button>`
+    )
+    .join("\n        ");
+  const tagButtons = tags
+    .map((tag, i) => `<button type="button" class="ib-pick-pill" data-arena-tag="${i}" aria-pressed="false">${escHtml(tag)}</button>`)
+    .join("\n        ");
+  const pool = parsed
+    .map((o, i) => {
+      const fitCls = o.fit === "pixel" ? "ib-fit-pixel" : o.fit === "contain" ? "ib-fit-contain" : "";
+      const inner = o.resolvedSrc
+        ? `<img${fitCls ? ` class="${fitCls}"` : ""} src="${escHtml(o.resolvedSrc)}" alt="" />`
+        : `<div class="ib-pick-preview">${o.previewHtml}</div>`;
+      return `<div data-arena-media="${i}">${inner}</div>`;
+    })
+    .join("\n      ");
+  const headerHtml =
+    attrs.title || attrs.note
+      ? `<div class="ib-pick-top">
+        ${attrs.title ? `<div class="ib-title">${escHtml(attrs.title)}</div>` : ""}
+        ${attrs.note ? `<div class="ib-note">${escHtml(attrs.note)}</div>` : ""}
+      </div>`
+      : "";
+  const capHtml = attrs.caption ? `<div class="ib-note">${escHtml(attrs.caption)}</div>` : "";
+  return `<section class="ib-picker ib-arena" data-mode="arena" data-arena="${escHtml(JSON.stringify(cfg))}">
+    ${headerHtml}
+    ${cfg.hideTask ? "" : `<div class="ib-arena-task" data-arena-task></div>`}
+    <div class="ib-arena-pair" data-arena-pair>
+      ${slot(0, "A")}
+      ${slot(1, "B")}
+    </div>
+    <div class="ib-arena-done ib-note" data-arena-done hidden>${escHtml(t.finished)}</div>
+    <div class="ib-arena-votes" role="group" aria-label="${escHtml(t.verdicts)}">
+        ${voteButtons}
+    </div>
+    <div class="ib-arena-reasons-label ib-note">${escHtml(t.reasons)}</div>
+    <div class="ib-arena-reasons" role="group" aria-label="${escHtml(t.reasons)}">
+        ${tagButtons}
+    </div>
+    <textarea class="ib-pick-note ib-arena-comment" data-arena-comment rows="2" placeholder="${escHtml(t.comment)}" aria-label="${escHtml(t.comment)}"></textarea>
+    <div class="ib-pick-bar">
+      <div class="ib-pick-summary" data-arena-progress aria-live="polite"></div>
+      <div class="ib-pick-bar-btns">
+        <button type="button" class="ib-btn" data-arena-undo disabled>${escHtml(t.undo)} <kbd>U</kbd></button>
+        <button type="button" class="ib-pick-copy" data-arena-copy>${escHtml(attrs["copy-label"] || t.copy)}</button>
+      </div>
+      <textarea class="ib-pick-fallback" rows="10" readonly hidden aria-label="Arena results plain text"></textarea>
+    </div>
+    <dialog class="ib-pick-dialog" aria-label="${escHtml(attrs.title || "Compare")}">
+      <div class="ib-pick-dlg-head">
+        <div class="ib-pick-dlg-title"><span class="ib-pick-id-inline ib-pick-dlg-id"></span></div>
+        <div class="ib-pick-dlg-nav">
+          <button type="button" class="ib-btn" data-dlg-prev aria-label="Previous">←</button>
+          <span class="ib-pick-dlg-pos"></span>
+          <button type="button" class="ib-btn" data-dlg-next aria-label="Next">→</button>
+          <button type="button" class="ib-btn" data-dlg-close aria-label="Close">✕</button>
+        </div>
+      </div>
+      <div class="ib-pick-dlg-stage"></div>
+    </dialog>
+    <div class="ib-arena-pool" hidden>
+      ${pool}
+    </div>
+    ${capHtml}
+  </section>`;
+}
+
 function renderPicker(attrs, body, offset, src, ctx, bodyOffset = offset) {
   const line = lineAt(src, offset);
   let mode = attrs.mode === undefined ? "triage" : attrs.mode;
   if (!VALID_PICK_MODES.has(mode)) {
-    ctx.errors.push(`line ${line} <ib-picker>: unknown mode="${mode}" (expected triage, multi, single, review)`);
+    ctx.errors.push(`line ${line} <ib-picker>: unknown mode="${mode}" (expected triage, multi, single, review, arena)`);
     mode = "triage";
   }
   let cols = attrs.cols === undefined ? "2" : String(attrs.cols);
@@ -908,9 +1195,10 @@ function renderPicker(attrs, body, offset, src, ctx, bodyOffset = offset) {
     ctx.errors.push(`line ${line} <ib-picker>: needs at least 2 <ib-option> (found ${options.length})`);
     return "";
   }
-  ctx.hasPicker = true;
   ctx.stats.figures += 1;
   ctx.stats.interactive += 1;
+  if (mode === "arena") return renderArena(attrs, parsePickerOptions(options, ctx).parsed, line, ctx);
+  ctx.hasPicker = true;
 
   const isZh = /^zh\b/i.test(ctx.lang || "");
   const ui = isZh
@@ -1001,61 +1289,7 @@ function renderPicker(attrs, body, offset, src, ctx, bodyOffset = offset) {
         groupSep: " | ",
       };
 
-  const seenIds = new Set();
-  const groupCounts = new Map();
-  const parsed = options.map((opt) => {
-    const id = (opt.attrs.id || "").trim();
-    const title = (opt.attrs.title || "").trim();
-    const group = (opt.attrs.group || "").trim();
-    const tone = validateTone(opt.attrs.tone, opt.line, "ib-option", ctx);
-    let fit = opt.attrs.fit === undefined ? "cover" : opt.attrs.fit;
-    if (!VALID_PICK_FITS.has(fit)) {
-      ctx.errors.push(`line ${opt.line} <ib-option>: unknown fit="${fit}" (expected cover, contain, pixel)`);
-      fit = "cover";
-    }
-    if (!id) {
-      ctx.errors.push(`line ${opt.line} <ib-option>: missing required id attribute`);
-    } else if (seenIds.has(id)) {
-      ctx.errors.push(`line ${opt.line} <ib-option id="${id}">: duplicate option id in <ib-picker>`);
-    } else {
-      seenIds.add(id);
-    }
-    if (!title) {
-      ctx.errors.push(`line ${opt.line} <ib-option${id ? ` id="${id}"` : ""}>: missing required title attribute`);
-    }
-    if (group) {
-      groupCounts.set(group, (groupCounts.get(group) || 0) + 1);
-    }
-
-    const previewRe = new RegExp(`<ib-preview\\b${ATTR_SRC}>([\\s\\S]*?)<\\/ib-preview>`, "g");
-    const previews = [];
-    const descHtml = opt.inner
-      .replace(previewRe, (_, _rawAttrs, previewBody) => {
-        previews.push(previewBody.trim());
-        return "";
-      })
-      .trim();
-
-    if (previews.length > 1) {
-      ctx.errors.push(`line ${opt.line} <ib-option${id ? ` id="${id}"` : ""}>: at most one <ib-preview> is allowed per option`);
-    }
-    if (opt.attrs.src && previews.length > 0) {
-      ctx.errors.push(`line ${opt.line} <ib-option${id ? ` id="${id}"` : ""}>: specify either src or <ib-preview>, not both`);
-    }
-
-    const resolvedSrc = opt.attrs.src ? resolvePickerImageSrc(opt.attrs.src, opt.line, ctx) : "";
-    return {
-      ...opt,
-      id,
-      title,
-      group,
-      tone,
-      fit,
-      resolvedSrc,
-      previewHtml: previews[0] || "",
-      descHtml,
-    };
-  });
+  const { parsed, groupCounts } = parsePickerOptions(options, ctx);
 
   const filterBar =
     groupCounts.size >= 2
@@ -1738,6 +1972,8 @@ export function compileSource(rawSrc, options = {}) {
     inlinedImageBytes: 0,
     hasStepper: false,
     hasPicker: false,
+    hasArena: false,
+    arenaCount: 0,
     stats: {
       srcLines: src.split("\n").length,
       figures: 0,
@@ -1896,16 +2132,19 @@ export function compileSource(rawSrc, options = {}) {
 
   const hasStepper = Boolean(ctx.hasStepper);
   const hasPicker = Boolean(ctx.hasPicker);
+  const hasArena = Boolean(ctx.hasArena);
   delete ctx.stageFocusChecks;
   delete ctx.baseDir;
   delete ctx.lang;
   delete ctx.inlinedImageBytes;
   delete ctx.hasStepper;
   delete ctx.hasPicker;
+  delete ctx.hasArena;
+  delete ctx.arenaCount;
 
   const baseCss = readFileSync(resolve(KIT_DIR, "base.css"), "utf8");
   const standaloneCss = standalone ? readFileSync(resolve(KIT_DIR, "standalone.css"), "utf8") : "";
-  const runtimeJs = assembleRuntime({ hasStepper, hasPicker, standalone });
+  const runtimeJs = assembleRuntime({ hasStepper, hasPicker, hasArena, standalone });
   const webmcpJs = webmcp ? readFileSync(resolve(KIT_DIR, "webmcp.js"), "utf8") : "";
   const htmlThemeAttr = standalone && theme !== "auto" && VALID_THEMES.has(theme) ? ` data-theme="${theme}"` : "";
   const isZh = /^zh\b/i.test(lang);

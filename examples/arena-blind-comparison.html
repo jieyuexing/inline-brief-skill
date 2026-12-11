@@ -1,0 +1,2268 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<meta name="generator" content="inline-brief 0.6.0" />
+<title>Arena: blind pairwise comparison of three drawing approaches</title>
+<style>
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  padding: 0;
+  font-family: var(--font-sans, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif);
+  color: var(--foreground);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.ib-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.ib-grid-2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.ib-kpis {
+  display: grid;
+  grid-template-columns: repeat(var(--ib-kpi-cols, 4), minmax(0, 1fr));
+  gap: 10px;
+}
+
+.ib-card, .ib-kpi {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius, 8px);
+}
+
+.ib-kpi {
+  padding: 12px 14px;
+  transition: border-color 140ms ease, opacity 140ms ease;
+}
+
+.ib-kpi[data-focus] {
+  cursor: pointer;
+}
+
+.ib-kpi.ib-lit {
+  border-color: var(--info);
+}
+
+.ib-card {
+  padding: 16px;
+}
+
+.ib-kpi-label {
+  font-size: 11px;
+  color: var(--muted-foreground);
+  margin-bottom: 4px;
+}
+
+.ib-kpi-val {
+  font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+  font-size: 19px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+  color: var(--foreground);
+}
+
+.ib-kpi-sub {
+  font-size: 11px;
+  color: var(--muted-foreground);
+  margin-top: 3px;
+}
+
+.ib-tone-info { color: var(--info); }
+.ib-tone-ok { color: var(--success); }
+.ib-tone-warn { color: var(--warning); }
+.ib-tone-danger { color: var(--destructive); }
+
+.ib-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.ib-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--foreground);
+}
+
+.ib-note {
+  font-size: 11px;
+  color: var(--muted-foreground);
+}
+
+.ib-caption {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+  font-size: 11.5px;
+  color: var(--muted-foreground);
+}
+
+.ib-caption strong {
+  color: var(--foreground);
+  font-weight: 600;
+}
+
+/* Bars */
+.ib-bars {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.ib-bar-row {
+  display: grid;
+  grid-template-columns: minmax(96px, 148px) 1fr auto;
+  align-items: center;
+  gap: 10px;
+  transition: opacity 140ms ease;
+}
+
+.ib-bar-row[data-focus] {
+  cursor: pointer;
+}
+
+.ib-bar-row.ib-lit .ib-bar-lbl {
+  color: var(--info);
+  font-weight: 600;
+}
+
+.ib-bar-row.ib-lit .ib-bar-track {
+  box-shadow: 0 0 0 1px var(--info);
+}
+
+.ib-bar-row.ib-lit .ib-bar-num {
+  color: var(--foreground);
+  font-weight: 600;
+}
+
+.ib-bar-lbl {
+  font-family: var(--font-mono, monospace);
+  font-size: 11px;
+  color: var(--foreground);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ib-bar-track {
+  height: 8px;
+  border-radius: 99px;
+  background: var(--secondary);
+  overflow: hidden;
+}
+
+.ib-bar-fill {
+  height: 100%;
+  border-radius: 99px;
+}
+
+.ib-fill-neutral { background: var(--chart-1); }
+.ib-fill-info { background: var(--info); }
+.ib-fill-ok { background: var(--success); }
+.ib-fill-warn { background: var(--warning); }
+.ib-fill-danger { background: var(--destructive); }
+
+.ib-bar-num {
+  font-family: var(--font-mono, monospace);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted-foreground);
+  min-width: 52px;
+  text-align: right;
+}
+
+/* Flow SVG */
+.ib-flow-wrap {
+  width: 100%;
+  overflow-x: auto;
+}
+
+.ib-flow-svg {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+
+.ib-node, .ib-edge {
+  transition: opacity 160ms ease, filter 160ms ease;
+}
+
+.ib-node[data-focus] {
+  cursor: pointer;
+}
+
+.ib-dim {
+  opacity: 0.28;
+}
+
+.ib-lit rect.ib-node-box {
+  stroke-width: 2.2;
+}
+
+.ib-lit path.ib-edge-path {
+  stroke-width: 2.3;
+}
+
+/* Trend chart */
+.ib-chart-wrap {
+  width: 100%;
+  overflow-x: auto;
+}
+
+.ib-chart-svg {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+
+.ib-head-meta {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.ib-unit {
+  font-family: var(--font-mono, monospace);
+  font-size: 10.5px;
+  padding: 1px 7px;
+  border-radius: 99px;
+  border: 1px solid var(--border);
+  color: var(--muted-foreground);
+  white-space: nowrap;
+}
+
+.ib-pt {
+  transition: opacity 160ms ease;
+}
+
+.ib-pt[data-focus] {
+  cursor: pointer;
+}
+
+.ib-pt.ib-lit circle {
+  stroke-width: 2.6;
+}
+
+/* Swimlanes */
+.ib-lanes {
+  display: grid;
+  grid-template-columns: repeat(var(--ib-lane-cols, 2), minmax(0, 1fr));
+  gap: 10px;
+}
+
+.ib-lane {
+  background: var(--secondary);
+  border: 1px solid var(--border);
+  border-radius: calc(var(--radius, 8px) - 2px);
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.ib-lane-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 11.5px;
+  font-weight: 600;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--border);
+}
+
+.ib-step {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: calc(var(--radius, 8px) - 2px);
+  padding: 8px 10px;
+  position: relative;
+  transition: border-color 140ms ease, opacity 140ms ease;
+}
+
+.ib-step[data-focus] {
+  cursor: pointer;
+}
+
+.ib-step.ib-lit {
+  border-color: var(--info);
+}
+
+.ib-step-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-bottom: 2px;
+}
+
+.ib-step-title {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--foreground);
+}
+
+.ib-step-note {
+  font-size: 11px;
+  color: var(--muted-foreground);
+}
+
+.ib-kind {
+  font-size: 10px;
+  font-family: var(--font-mono, monospace);
+  padding: 1px 6px;
+  border-radius: 99px;
+  border: 1px solid var(--border);
+  color: var(--muted-foreground);
+  white-space: nowrap;
+}
+
+.ib-kind-gate {
+  color: var(--warning);
+  border-color: var(--warning);
+}
+
+.ib-kind-break {
+  color: var(--destructive);
+  border-color: var(--destructive);
+}
+
+.ib-kind-action {
+  color: var(--info);
+  border-color: var(--info);
+}
+
+.ib-step-arrow {
+  text-align: center;
+  font-size: 10px;
+  line-height: 1;
+  color: var(--muted-foreground);
+  user-select: none;
+}
+
+/* Stepper */
+.ib-stepper {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.ib-stepper-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.ib-stepper-btns {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.ib-btn {
+  appearance: none;
+  background: var(--secondary);
+  color: var(--foreground);
+  border: 1px solid var(--border);
+  border-radius: calc(var(--radius, 8px) - 2px);
+  padding: 4px 10px;
+  font-size: 11.5px;
+  font-family: var(--font-sans, sans-serif);
+  cursor: pointer;
+}
+
+.ib-btn:hover {
+  border-color: var(--ring, var(--info));
+}
+
+.ib-btn[aria-pressed="true"] {
+  border-color: var(--info);
+  color: var(--info);
+}
+
+.ib-dots {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.ib-dot {
+  appearance: none;
+  min-width: 24px;
+  height: 22px;
+  padding: 0 7px;
+  border-radius: 99px;
+  border: 1px solid var(--border);
+  background: var(--secondary);
+  color: var(--muted-foreground);
+  font-family: var(--font-mono, monospace);
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.ib-dot.is-active {
+  background: var(--info);
+  border-color: var(--info);
+  color: var(--card);
+  font-weight: 700;
+}
+
+.ib-stage-box {
+  background: var(--secondary);
+  border: 1px solid var(--border);
+  border-radius: calc(var(--radius, 8px) - 2px);
+  padding: 10px 12px;
+}
+
+.ib-stage-title {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--foreground);
+  margin-bottom: 3px;
+}
+
+.ib-stage-body {
+  font-size: 12px;
+  color: var(--muted-foreground);
+}
+
+/* Inline focus refs */
+.ib-ref {
+  border-bottom: 1px dashed var(--info);
+  color: var(--foreground);
+  cursor: pointer;
+  padding: 0 2px;
+  border-radius: 3px;
+}
+
+.ib-ref.ib-lit {
+  background: var(--accent-surface, var(--secondary));
+  color: var(--info);
+}
+
+/* Folded details */
+details.ib-fold {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius, 8px);
+  padding: 10px 14px;
+}
+
+details.ib-fold summary {
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted-foreground);
+  list-style: none;
+}
+
+details.ib-fold summary::before {
+  content: "▸ ";
+  color: var(--info);
+}
+
+details.ib-fold[open] summary::before {
+  content: "▾ ";
+}
+
+details.ib-fold .ib-fold-body {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+  font-size: 12px;
+  color: var(--muted-foreground);
+}
+
+details.ib-fold pre {
+  margin: 6px 0 0;
+  padding: 10px;
+  border-radius: calc(var(--radius, 8px) - 2px);
+  background: var(--code-background, var(--secondary));
+  overflow-x: auto;
+  font-family: var(--font-mono, monospace);
+  font-size: 11px;
+  color: var(--foreground);
+}
+
+/* Interactive visual picker */
+.ib-picker {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+/* Title above note: the picker has no card padding, so a right-aligned note would sit on the frame edge. */
+.ib-pick-top {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+}
+
+.ib-pick-top > * {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+.ib-pick-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.ib-pick-pill {
+  appearance: none;
+  border: 1px solid var(--border);
+  background: var(--card);
+  color: var(--foreground);
+  border-radius: 99px;
+  padding: 4px 10px;
+  font-size: 11.5px;
+  font-family: var(--font-sans, sans-serif);
+  line-height: 1.25;
+  cursor: pointer;
+  transition: border-color 140ms ease, background-color 140ms ease, color 140ms ease;
+}
+
+.ib-pick-pill:hover {
+  border-color: var(--ring, var(--info));
+}
+
+.ib-pick-pill.is-active {
+  background: var(--info);
+  border-color: var(--info);
+  color: var(--card);
+  font-weight: 600;
+}
+
+.ib-pick-grid {
+  display: grid;
+  grid-template-columns: repeat(var(--ib-pick-cols, 2), minmax(0, 1fr));
+  gap: 10px;
+}
+
+.ib-opt {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius, 8px);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  transition: border-color 140ms ease, box-shadow 140ms ease, opacity 140ms ease;
+}
+
+.ib-opt[hidden] {
+  display: none;
+}
+
+.ib-opt[data-focus] {
+  cursor: pointer;
+}
+
+.ib-opt.ib-lit {
+  border-color: var(--info);
+}
+
+.ib-opt.is-liked,
+.ib-opt.is-selected,
+.ib-opt.is-approved {
+  border-color: var(--success);
+  box-shadow: 0 0 0 1px var(--success);
+}
+
+.ib-opt.is-revised {
+  border-color: var(--warning);
+  box-shadow: 0 0 0 1px var(--warning);
+}
+
+/* Dropped cards fade their content but keep the comment and buttons readable. */
+.ib-opt.is-dropped {
+  border-color: var(--destructive);
+}
+
+.ib-opt.is-dropped .ib-pick-media,
+.ib-opt.is-dropped .ib-pick-desc {
+  opacity: 0.4;
+}
+
+.ib-opt.is-skipped {
+  opacity: 0.46;
+  border-color: var(--destructive);
+}
+
+.ib-pick-media {
+  position: relative;
+  aspect-ratio: 16 / 10;
+  width: 100%;
+  overflow: hidden;
+  background: var(--secondary);
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.ib-pick-media img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.ib-pick-media img.ib-fit-contain {
+  object-fit: contain;
+  padding: 6px;
+}
+
+.ib-pick-media img.ib-fit-pixel {
+  object-fit: contain;
+  image-rendering: pixelated;
+  padding: 8px;
+}
+
+.ib-pick-preview {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.ib-pick-preview svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.ib-pick-id {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  font-family: var(--font-mono, monospace);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+  padding: 4px 7px;
+  border-radius: 6px;
+  background: var(--card);
+  color: var(--foreground);
+  border: 1px solid var(--border);
+}
+
+.ib-pick-grp {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  font-size: 10.5px;
+  line-height: 1;
+  padding: 4px 7px;
+  border-radius: 6px;
+  background: var(--card);
+  color: var(--muted-foreground);
+  border: 1px solid var(--border);
+}
+
+.ib-pick-zoom {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+  appearance: none;
+  border: 1px solid var(--border);
+  background: var(--card);
+  color: var(--foreground);
+  border-radius: 6px;
+  padding: 3px 7px;
+  font-size: 11px;
+  line-height: 1.1;
+  font-family: var(--font-sans, sans-serif);
+  cursor: pointer;
+  opacity: 0.9;
+  transition: border-color 140ms ease, opacity 140ms ease;
+}
+
+.ib-pick-zoom:hover {
+  border-color: var(--info);
+  opacity: 1;
+}
+
+.ib-pick-preview[data-pick-zoom] {
+  cursor: zoom-in;
+}
+
+.ib-pick-body {
+  padding: 11px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  flex: 1;
+}
+
+.ib-pick-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.ib-pick-title-wrap {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+}
+
+.ib-pick-id-inline {
+  font-family: var(--font-mono, monospace);
+  font-size: 11px;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: 5px;
+  background: var(--secondary);
+  color: var(--foreground);
+  border: 1px solid var(--border);
+  white-space: nowrap;
+}
+
+.ib-pick-title {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--foreground);
+}
+
+.ib-pick-badge {
+  font-size: 10.5px;
+  font-family: var(--font-mono, monospace);
+  padding: 1px 7px;
+  border-radius: 99px;
+  border: 1px solid var(--border);
+  color: var(--muted-foreground);
+  white-space: nowrap;
+}
+
+.ib-pick-badge.ib-badge-info { color: var(--info); border-color: var(--info); }
+.ib-pick-badge.ib-badge-ok { color: var(--success); border-color: var(--success); }
+.ib-pick-badge.ib-badge-warn { color: var(--warning); border-color: var(--warning); }
+.ib-pick-badge.ib-badge-danger { color: var(--destructive); border-color: var(--destructive); }
+
+.ib-pick-sub {
+  font-size: 11.5px;
+  color: var(--muted-foreground);
+}
+
+.ib-pick-desc {
+  font-size: 11.5px;
+  line-height: 1.48;
+  color: var(--foreground);
+}
+
+.ib-pick-desc p {
+  margin: 0 0 4px;
+}
+
+.ib-pick-desc p:last-child {
+  margin-bottom: 0;
+}
+
+.ib-pick-desc ul {
+  margin: 0;
+  padding-left: 15px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.ib-pick-desc b,
+.ib-pick-desc strong {
+  color: var(--muted-foreground);
+  font-weight: 600;
+}
+
+.ib-pick-note-wrap {
+  margin-top: auto;
+  padding-top: 4px;
+}
+
+.ib-pick-note {
+  width: 100%;
+  appearance: none;
+  border: 1px solid var(--border);
+  background: var(--secondary);
+  color: var(--foreground);
+  border-radius: calc(var(--radius, 8px) - 2px);
+  padding: 5px 8px;
+  font-size: 11.5px;
+  font-family: var(--font-sans, sans-serif);
+  line-height: 1.3;
+}
+
+.ib-pick-note::placeholder {
+  color: var(--muted-foreground);
+}
+
+.ib-pick-note:focus {
+  outline: none;
+  border-color: var(--ring, var(--info));
+}
+
+textarea.ib-pick-note {
+  display: block;
+  resize: vertical;
+  line-height: 1.4;
+}
+
+.ib-pick-overall {
+  background: var(--card);
+  padding: 8px 10px;
+  font-size: 12px;
+}
+
+.ib-pick-actions {
+  padding-top: 6px;
+  display: flex;
+  gap: 6px;
+}
+
+.ib-pick-btn {
+  flex: 1;
+  appearance: none;
+  border: 1px solid var(--border);
+  background: var(--secondary);
+  color: var(--foreground);
+  border-radius: calc(var(--radius, 8px) - 2px);
+  padding: 5px 8px;
+  font-size: 11.5px;
+  font-family: var(--font-sans, sans-serif);
+  cursor: pointer;
+  transition: border-color 140ms ease, background-color 140ms ease, color 140ms ease;
+}
+
+.ib-pick-btn:hover {
+  border-color: var(--ring, var(--info));
+}
+
+/* Review: three buttons size to their labels and wrap instead of overflowing narrow 3-column cards. */
+.ib-picker[data-mode="review"] .ib-pick-actions {
+  flex-wrap: wrap;
+}
+
+.ib-picker[data-mode="review"] .ib-pick-actions .ib-pick-btn {
+  flex: 1 1 auto;
+  white-space: nowrap;
+  padding-left: 6px;
+  padding-right: 6px;
+}
+
+.ib-opt.is-liked .ib-pick-btn-like,
+.ib-opt.is-selected .ib-pick-btn-select,
+.ib-opt.is-approved .ib-pick-btn-approve {
+  background: var(--success);
+  border-color: var(--success);
+  color: var(--card);
+  font-weight: 700;
+}
+
+.ib-opt.is-revised .ib-pick-btn-revise {
+  background: var(--warning);
+  border-color: var(--warning);
+  color: var(--card);
+  font-weight: 700;
+}
+
+.ib-opt.is-skipped .ib-pick-btn-skip,
+.ib-opt.is-dropped .ib-pick-btn-drop {
+  background: var(--destructive);
+  border-color: var(--destructive);
+  color: var(--card);
+  font-weight: 700;
+}
+
+.ib-pick-bar {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius, 8px);
+  padding: 10px 12px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 10px;
+}
+
+.ib-pick-summary {
+  flex: 1 1 260px;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--foreground);
+  user-select: all;
+  word-break: break-word;
+}
+
+.ib-pick-summary.is-empty {
+  color: var(--muted-foreground);
+  user-select: text;
+}
+
+.ib-pick-bar-btns {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.ib-pick-copy {
+  appearance: none;
+  border: 1px solid var(--info);
+  background: var(--info);
+  color: var(--card);
+  border-radius: calc(var(--radius, 8px) - 2px);
+  padding: 5px 11px;
+  font-size: 11.5px;
+  font-weight: 600;
+  font-family: var(--font-sans, sans-serif);
+  cursor: pointer;
+  transition: opacity 140ms ease;
+}
+
+.ib-pick-copy:hover {
+  opacity: 0.9;
+}
+
+.ib-pick-fallback {
+  width: 100%;
+  flex: 1 0 100%;
+  resize: none;
+  border: 1px solid var(--info);
+  background: var(--secondary);
+  color: var(--foreground);
+  border-radius: calc(var(--radius, 8px) - 2px);
+  padding: 7px 9px;
+  font-family: var(--font-mono, monospace);
+  font-size: 11px;
+  line-height: 1.45;
+}
+
+.ib-pick-dialog {
+  width: min(680px, calc(100% - 24px));
+  max-width: 680px;
+  margin: auto;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius, 8px);
+  background: var(--card);
+  color: var(--foreground);
+}
+
+.ib-pick-dialog::backdrop {
+  background: var(--background);
+  opacity: 0.84;
+}
+
+.ib-pick-dlg-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--border);
+}
+
+.ib-pick-dlg-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.ib-pick-dlg-nav {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.ib-pick-dlg-pos {
+  font-family: var(--font-mono, monospace);
+  font-size: 11px;
+  color: var(--muted-foreground);
+  min-width: 34px;
+  text-align: center;
+}
+
+.ib-pick-dlg-stage {
+  height: 360px;
+  background: var(--secondary);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 12px;
+  overflow: hidden;
+}
+
+.ib-pick-dlg-stage img {
+  max-width: 100%;
+  max-height: 100%;
+  width: auto;
+  height: auto;
+  object-fit: contain;
+  display: block;
+}
+
+.ib-pick-dlg-stage img.ib-fit-pixel {
+  image-rendering: pixelated;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.ib-pick-dlg-stage svg {
+  max-width: 100%;
+  max-height: 100%;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.ib-pick-dlg-foot {
+  padding: 10px 12px;
+  border-top: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.ib-pick-dlg-desc {
+  font-size: 11.5px;
+  color: var(--muted-foreground);
+  line-height: 1.45;
+}
+
+.ib-pick-dlg-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.ib-pick-dlg-controls .ib-pick-note {
+  flex: 1 1 220px;
+}
+
+.ib-picker[data-mode="review"] .ib-pick-dlg-controls {
+  align-items: flex-end;
+}
+
+.ib-pick-dlg-btns {
+  display: inline-flex;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.ib-pick-dlg-btns .ib-pick-btn {
+  flex: 0 0 auto;
+  padding: 5px 12px;
+}
+
+.ib-pick-dlg-btns .ib-pick-btn.is-active-like,
+.ib-pick-dlg-btns .ib-pick-btn.is-active-select,
+.ib-pick-dlg-btns .ib-pick-btn.is-active-approve {
+  background: var(--success);
+  border-color: var(--success);
+  color: var(--card);
+  font-weight: 700;
+}
+
+.ib-pick-dlg-btns .ib-pick-btn.is-active-revise {
+  background: var(--warning);
+  border-color: var(--warning);
+  color: var(--card);
+  font-weight: 700;
+}
+
+.ib-pick-dlg-btns .ib-pick-btn.is-active-skip,
+.ib-pick-dlg-btns .ib-pick-btn.is-active-drop {
+  background: var(--destructive);
+  border-color: var(--destructive);
+  color: var(--card);
+  font-weight: 700;
+}
+
+/* Picker mode="arena": blind pairwise comparison (labels A / B only) */
+.ib-arena-task {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--foreground);
+  overflow-wrap: anywhere;
+}
+
+.ib-arena-task:empty {
+  display: none;
+}
+
+.ib-arena-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.ib-arena-slot {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius, 8px);
+  overflow: hidden;
+}
+
+.ib-arena-slot .ib-pick-media {
+  border-bottom: 0;
+}
+
+.ib-arena-view {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: zoom-in;
+}
+
+.ib-arena-done[hidden],
+.ib-arena-pair[hidden],
+.ib-arena-comment[hidden] {
+  display: none;
+}
+
+.ib-arena-done {
+  padding: 28px 12px;
+  text-align: center;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius, 8px);
+}
+
+.ib-arena-votes,
+.ib-arena-reasons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.ib-arena-votes .ib-pick-btn {
+  flex: 1 1 auto;
+  white-space: nowrap;
+}
+
+.ib-arena-vote-left:hover,
+.ib-arena-vote-right:hover {
+  border-color: var(--success);
+}
+
+.ib-arena-vote-both_bad:hover {
+  border-color: var(--destructive);
+}
+
+.ib-pick-btn:disabled,
+.ib-pick-pill:disabled,
+.ib-btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.ib-arena-reasons-label {
+  margin-bottom: -4px;
+}
+
+.ib-arena kbd {
+  font-family: var(--font-mono, monospace);
+  font-size: 10px;
+  line-height: 1;
+  padding: 1px 4px;
+  margin-left: 3px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  color: var(--muted-foreground);
+}
+
+@media (max-width: 560px) {
+  .ib-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ib-grid-2, .ib-lanes, .ib-pick-grid, .ib-arena-pair { grid-template-columns: 1fr; }
+  .ib-bar-row { grid-template-columns: minmax(112px, 140px) 1fr auto; }
+  .ib-flow-svg { min-width: 540px; }
+  .ib-pick-dlg-stage { height: 240px; }
+}
+
+</style>
+</head>
+<body>
+<div class="ib-stack">
+<section class="ib-picker ib-arena" data-mode="arena" data-arena="{&quot;title&quot;:&quot;Which drawing is better?&quot;,&quot;hideTask&quot;:false,&quot;tags&quot;:[&quot;Better layout&quot;,&quot;Richer illustration&quot;,&quot;Text and data clearer&quot;,&quot;Less clutter&quot;,&quot;Stronger style&quot;],&quot;options&quot;:[{&quot;id&quot;:&quot;t1-layout&quot;,&quot;title&quot;:&quot;Latency, bars with a header block&quot;,&quot;task&quot;:&quot;01 Latency by region&quot;,&quot;group&quot;:&quot;Layout-first&quot;},{&quot;id&quot;:&quot;t1-icon&quot;,&quot;title&quot;:&quot;Latency, ring icons&quot;,&quot;task&quot;:&quot;01 Latency by region&quot;,&quot;group&quot;:&quot;Icon-heavy&quot;},{&quot;id&quot;:&quot;t1-dense&quot;,&quot;title&quot;:&quot;Latency, bars with value labels&quot;,&quot;task&quot;:&quot;01 Latency by region&quot;,&quot;group&quot;:&quot;Data-dense&quot;},{&quot;id&quot;:&quot;t2-layout&quot;,&quot;title&quot;:&quot;Releases, evenly spaced boxes&quot;,&quot;task&quot;:&quot;02 Release timeline&quot;,&quot;group&quot;:&quot;Layout-first&quot;},{&quot;id&quot;:&quot;t2-icon&quot;,&quot;title&quot;:&quot;Releases, trend line with dots&quot;,&quot;task&quot;:&quot;02 Release timeline&quot;,&quot;group&quot;:&quot;Icon-heavy&quot;},{&quot;id&quot;:&quot;t2-dense&quot;,&quot;title&quot;:&quot;Releases, labelled bars&quot;,&quot;task&quot;:&quot;02 Release timeline&quot;,&quot;group&quot;:&quot;Data-dense&quot;}],&quot;ui&quot;:{&quot;votes&quot;:{&quot;left&quot;:&quot;A wins&quot;,&quot;tie&quot;:&quot;Tie&quot;,&quot;both_bad&quot;:&quot;Both bad&quot;,&quot;right&quot;:&quot;B wins&quot;,&quot;skip&quot;:&quot;Skip&quot;},&quot;undo&quot;:&quot;↶ Undo&quot;,&quot;copy&quot;:&quot;Copy results&quot;,&quot;copied&quot;:&quot;Copied&quot;,&quot;fallback&quot;:&quot;Selected — press Ctrl/Cmd+C&quot;,&quot;emptyCopy&quot;:&quot;Compare a pair first&quot;,&quot;zoom&quot;:&quot;⤢ Zoom&quot;,&quot;zoomOne&quot;:&quot;Zoom&quot;,&quot;verdicts&quot;:&quot;Verdict&quot;,&quot;reasons&quot;:&quot;Reasons (pick any)&quot;,&quot;comment&quot;:&quot;Comment (optional, included on copy)&quot;,&quot;progress&quot;:&quot;Compared {done} / {total}&quot;,&quot;skipped&quot;:&quot;skipped {n}&quot;,&quot;finished&quot;:&quot;All pairs compared. Press Copy results and hand the sheet back to the agent.&quot;,&quot;md&quot;:{&quot;progress&quot;:&quot;Compared {done} / {total}&quot;,&quot;skipped&quot;:&quot;skipped {n}&quot;,&quot;stats&quot;:&quot;Record per approach&quot;,&quot;rateNote&quot;:&quot;Win rate = (wins + 0.5 × ties) ÷ (wins + losses + ties + both bad); skips do not count and both-bad stays in the denominator.&quot;,&quot;group&quot;:&quot;Approach&quot;,&quot;win&quot;:&quot;Wins&quot;,&quot;loss&quot;:&quot;Losses&quot;,&quot;tie&quot;:&quot;Ties&quot;,&quot;bad&quot;:&quot;Both bad&quot;,&quot;rate&quot;:&quot;Win rate&quot;,&quot;reasons&quot;:&quot;Reasons ticked&quot;,&quot;reasonsNote&quot;:&quot;Tags ticked on decided pairs; a tie credits no one, both bad counts as a loss for both sides.&quot;,&quot;won&quot;:&quot;When it won&quot;,&quot;lost&quot;:&quot;When it lost&quot;,&quot;none&quot;:&quot;none&quot;,&quot;colon&quot;:&quot;: &quot;,&quot;comments&quot;:&quot;Comments&quot;,&quot;wins&quot;:&quot;{group} wins&quot;,&quot;tie_&quot;:&quot;Tie&quot;,&quot;bad_&quot;:&quot;Both bad&quot;,&quot;skip_&quot;:&quot;Skip&quot;,&quot;raw&quot;:&quot;Raw votes&quot;}}}">
+    <div class="ib-pick-top">
+        <div class="ib-title">Which drawing is better?</div>
+        <div class="ib-note">Pick a side without knowing which approach drew it. Keys: 1 = A, 2 = B, T = tie, B = both bad, S = skip, U = undo. Copy any time.</div>
+      </div>
+    <div class="ib-arena-task" data-arena-task></div>
+    <div class="ib-arena-pair" data-arena-pair>
+      <div class="ib-arena-slot">
+        <div class="ib-pick-media ib-arena-media">
+          <div class="ib-arena-view" data-arena-view="0" data-arena-zoom="0"></div>
+          <span class="ib-pick-id" aria-hidden="true">A</span>
+          <button type="button" class="ib-pick-zoom" data-arena-zoom="0" aria-label="Zoom A">⤢ Zoom</button>
+        </div>
+      </div>
+      <div class="ib-arena-slot">
+        <div class="ib-pick-media ib-arena-media">
+          <div class="ib-arena-view" data-arena-view="1" data-arena-zoom="1"></div>
+          <span class="ib-pick-id" aria-hidden="true">B</span>
+          <button type="button" class="ib-pick-zoom" data-arena-zoom="1" aria-label="Zoom B">⤢ Zoom</button>
+        </div>
+      </div>
+    </div>
+    <div class="ib-arena-done ib-note" data-arena-done hidden>All pairs compared. Press Copy results and hand the sheet back to the agent.</div>
+    <div class="ib-arena-votes" role="group" aria-label="Verdict">
+        <button type="button" class="ib-pick-btn ib-arena-vote ib-arena-vote-left" data-arena-vote="left">A wins <kbd>1</kbd></button>
+        <button type="button" class="ib-pick-btn ib-arena-vote ib-arena-vote-tie" data-arena-vote="tie">Tie <kbd>T</kbd></button>
+        <button type="button" class="ib-pick-btn ib-arena-vote ib-arena-vote-both_bad" data-arena-vote="both_bad">Both bad <kbd>B</kbd></button>
+        <button type="button" class="ib-pick-btn ib-arena-vote ib-arena-vote-right" data-arena-vote="right">B wins <kbd>2</kbd></button>
+        <button type="button" class="ib-pick-btn ib-arena-vote ib-arena-vote-skip" data-arena-vote="skip">Skip <kbd>S</kbd></button>
+    </div>
+    <div class="ib-arena-reasons-label ib-note">Reasons (pick any)</div>
+    <div class="ib-arena-reasons" role="group" aria-label="Reasons (pick any)">
+        <button type="button" class="ib-pick-pill" data-arena-tag="0" aria-pressed="false">Better layout</button>
+        <button type="button" class="ib-pick-pill" data-arena-tag="1" aria-pressed="false">Richer illustration</button>
+        <button type="button" class="ib-pick-pill" data-arena-tag="2" aria-pressed="false">Text and data clearer</button>
+        <button type="button" class="ib-pick-pill" data-arena-tag="3" aria-pressed="false">Less clutter</button>
+        <button type="button" class="ib-pick-pill" data-arena-tag="4" aria-pressed="false">Stronger style</button>
+    </div>
+    <textarea class="ib-pick-note ib-arena-comment" data-arena-comment rows="2" placeholder="Comment (optional, included on copy)" aria-label="Comment (optional, included on copy)"></textarea>
+    <div class="ib-pick-bar">
+      <div class="ib-pick-summary" data-arena-progress aria-live="polite"></div>
+      <div class="ib-pick-bar-btns">
+        <button type="button" class="ib-btn" data-arena-undo disabled>↶ Undo <kbd>U</kbd></button>
+        <button type="button" class="ib-pick-copy" data-arena-copy>Copy results</button>
+      </div>
+      <textarea class="ib-pick-fallback" rows="10" readonly hidden aria-label="Arena results plain text"></textarea>
+    </div>
+    <dialog class="ib-pick-dialog" aria-label="Which drawing is better?">
+      <div class="ib-pick-dlg-head">
+        <div class="ib-pick-dlg-title"><span class="ib-pick-id-inline ib-pick-dlg-id"></span></div>
+        <div class="ib-pick-dlg-nav">
+          <button type="button" class="ib-btn" data-dlg-prev aria-label="Previous">←</button>
+          <span class="ib-pick-dlg-pos"></span>
+          <button type="button" class="ib-btn" data-dlg-next aria-label="Next">→</button>
+          <button type="button" class="ib-btn" data-dlg-close aria-label="Close">✕</button>
+        </div>
+      </div>
+      <div class="ib-pick-dlg-stage"></div>
+    </dialog>
+    <div class="ib-arena-pool" hidden>
+      <div data-arena-media="0"><div class="ib-pick-preview"><svg viewBox="0 0 320 200" width="320" height="200" role="img" aria-label="Bars with a header block">
+          <rect x="6" y="6" width="308" height="188" rx="10" fill="var(--card)" stroke="var(--border)" stroke-width="1.5" />
+          <rect x="52" y="50.0" width="44" height="110.0" rx="4" fill="var(--chart-1)" />
+          <rect x="118" y="76.0" width="44" height="84.0" rx="4" fill="var(--chart-1)" />
+          <rect x="184" y="100.0" width="44" height="60.0" rx="4" fill="var(--chart-1)" />
+          <rect x="250" y="124.0" width="44" height="36.0" rx="4" fill="var(--chart-1)" />
+          <line x1="28" y1="160" x2="292" y2="160" stroke="var(--border)" stroke-width="1.5" />
+          <rect x="22" y="20" width="120" height="14" rx="4" fill="var(--secondary)" />
+          <rect x="22" y="40" width="70" height="8" rx="4" fill="var(--muted-foreground)" opacity="0.5" />
+        </svg></div></div>
+      <div data-arena-media="1"><div class="ib-pick-preview"><svg viewBox="0 0 320 200" width="320" height="200" role="img" aria-label="Concentric rings">
+          <rect x="6" y="6" width="308" height="188" rx="10" fill="var(--card)" stroke="var(--border)" stroke-width="1.5" />
+          <circle cx="60" cy="110" r="34" fill="var(--chart-2)" opacity="0.85" />
+          <circle cx="60" cy="110" r="15" fill="var(--card)" />
+          <circle cx="126" cy="110" r="27" fill="var(--chart-3)" opacity="0.85" />
+          <circle cx="126" cy="110" r="12" fill="var(--card)" />
+          <circle cx="192" cy="110" r="20" fill="var(--chart-4)" opacity="0.85" />
+          <circle cx="192" cy="110" r="9" fill="var(--card)" />
+          <circle cx="258" cy="110" r="13" fill="var(--chart-5)" opacity="0.85" />
+          <circle cx="258" cy="110" r="6" fill="var(--card)" />
+          <rect x="22" y="22" width="150" height="14" rx="4" fill="var(--secondary)" />
+          <path d="M40 160 H290" stroke="var(--border)" stroke-width="1.5" />
+        </svg></div></div>
+      <div data-arena-media="2"><div class="ib-pick-preview"><svg viewBox="0 0 320 200" width="320" height="200" role="img" aria-label="Bars with value labels">
+          <rect x="6" y="6" width="308" height="188" rx="10" fill="var(--card)" stroke="var(--border)" stroke-width="1.5" />
+          <rect x="40" y="42.0" width="20" height="118.0" rx="4" fill="var(--chart-1)" />
+          <rect x="68" y="70.0" width="20" height="90.0" rx="4" fill="var(--chart-1)" />
+          <rect x="96" y="94.0" width="20" height="66.0" rx="4" fill="var(--chart-1)" />
+          <rect x="124" y="120.0" width="20" height="40.0" rx="4" fill="var(--chart-1)" />
+          <line x1="28" y1="160" x2="292" y2="160" stroke="var(--border)" stroke-width="1.5" />
+          <text x="200" y="42" font-size="11" fill="var(--foreground)">eu 118 ms</text>
+          <text x="200" y="66" font-size="11" fill="var(--foreground)">us 90 ms</text>
+          <text x="200" y="90" font-size="11" fill="var(--foreground)">ap 66 ms</text>
+          <text x="200" y="114" font-size="11" fill="var(--foreground)">sa 40 ms</text>
+        </svg></div></div>
+      <div data-arena-media="3"><div class="ib-pick-preview"><svg viewBox="0 0 320 200" width="320" height="200" role="img" aria-label="Evenly spaced boxes">
+          <rect x="6" y="6" width="308" height="188" rx="10" fill="var(--card)" stroke="var(--border)" stroke-width="1.5" />
+          <line x1="30" y1="100" x2="292" y2="100" stroke="var(--border)" stroke-width="2" />
+          <rect x="35" y="91" width="18" height="18" rx="4" fill="var(--chart-2)" />
+          <rect x="93" y="91" width="18" height="18" rx="4" fill="var(--chart-2)" />
+          <rect x="151" y="91" width="18" height="18" rx="4" fill="var(--chart-2)" />
+          <rect x="209" y="91" width="18" height="18" rx="4" fill="var(--chart-2)" />
+          <rect x="267" y="91" width="18" height="18" rx="4" fill="var(--chart-2)" />
+          <rect x="30" y="40" width="96" height="12" rx="4" fill="var(--secondary)" />
+        </svg></div></div>
+      <div data-arena-media="4"><div class="ib-pick-preview"><svg viewBox="0 0 320 200" width="320" height="200" role="img" aria-label="Trend line with dots">
+          <rect x="6" y="6" width="308" height="188" rx="10" fill="var(--card)" stroke="var(--border)" stroke-width="1.5" />
+          <polyline points="44,140 102,110 160,120 218,70 276,50" fill="none" stroke="var(--chart-3)" stroke-width="3" />
+          <circle cx="44" cy="140" r="5" fill="var(--chart-3)" />
+          <circle cx="102" cy="110" r="5" fill="var(--chart-3)" />
+          <circle cx="160" cy="120" r="5" fill="var(--chart-3)" />
+          <circle cx="218" cy="70" r="5" fill="var(--chart-3)" />
+          <circle cx="276" cy="50" r="5" fill="var(--chart-3)" />
+          <line x1="30" y1="164" x2="292" y2="164" stroke="var(--border)" stroke-width="1.5" />
+        </svg></div></div>
+      <div data-arena-media="5"><div class="ib-pick-preview"><svg viewBox="0 0 320 200" width="320" height="200" role="img" aria-label="Labelled bars">
+          <rect x="6" y="6" width="308" height="188" rx="10" fill="var(--card)" stroke="var(--border)" stroke-width="1.5" />
+          <rect x="30" y="30" width="210" height="18" rx="4" fill="var(--chart-4)" />
+          <text x="248" y="43" font-size="11" fill="var(--foreground)">v1.0</text>
+          <rect x="30" y="58" width="170" height="18" rx="4" fill="var(--chart-5)" />
+          <text x="208" y="71" font-size="11" fill="var(--foreground)">v1.1</text>
+          <rect x="30" y="86" width="120" height="18" rx="4" fill="var(--chart-4)" />
+          <text x="158" y="99" font-size="11" fill="var(--foreground)">v1.2</text>
+          <rect x="30" y="114" width="80" height="18" rx="4" fill="var(--chart-5)" />
+          <text x="118" y="127" font-size="11" fill="var(--foreground)">v2.0</text>
+          <rect x="30" y="142" width="40" height="18" rx="4" fill="var(--chart-4)" />
+          <text x="78" y="155" font-size="11" fill="var(--foreground)">v2.1</text>
+        </svg></div></div>
+    </div>
+    <div class="ib-note">Illustrative placeholder drawings, not measured results. Approach names exist only in this source file and the copied sheet; the page never shows them while you vote.</div>
+  </section>
+</div>
+<script>
+(() => {
+/**
+ * Zero-dependency UI behavior primitives inspired by @ui-sdk/core:
+ * - createStore: minimal reactive state container
+ * - createRovingGroup: roving tabindex + arrow/Home/End keyboard navigation
+ * - createFocusRecovery: modal dialog opener tracking + safe focus restoration
+ */
+
+function createStore(initial) {
+  let value = initial;
+  const listeners = new Set();
+
+  return {
+    get() {
+      return value;
+    },
+    set(next) {
+      if (Object.is(value, next)) return;
+      value = next;
+      for (const fn of Array.from(listeners)) fn(value);
+    },
+    update(updater) {
+      this.set(typeof updater === "function" ? updater(value) : updater);
+    },
+    subscribe(fn) {
+      if (typeof fn !== "function") return () => {};
+      listeners.add(fn);
+      return () => listeners.delete(fn);
+    },
+  };
+}
+
+function createRovingGroup(elements, options = {}) {
+  const items = Array.from(elements || []).filter(Boolean);
+  const orientation = options.orientation || "horizontal";
+  const loop = options.loop !== false;
+  const onActivate = typeof options.onActivate === "function" ? options.onActivate : null;
+
+  if (!items.length) {
+    return {
+      getActiveIndex: () => -1,
+      setActive: () => {},
+      sync: () => {},
+      destroy: () => {},
+    };
+  }
+
+  const isDisabled = (el) =>
+    Boolean(
+      el.hidden ||
+        el.disabled ||
+        (typeof el.getAttribute === "function" && el.getAttribute("aria-disabled") === "true")
+    );
+
+  const findInitial = () => {
+    const idx = items.findIndex(
+      (el) =>
+        !isDisabled(el) &&
+        ((el.classList && el.classList.contains("is-active")) ||
+          (typeof el.getAttribute === "function" &&
+            (el.getAttribute("aria-pressed") === "true" || el.getAttribute("tabindex") === "0")))
+    );
+    if (idx >= 0) return idx;
+    const firstEnabled = items.findIndex((el) => !isDisabled(el));
+    return firstEnabled >= 0 ? firstEnabled : 0;
+  };
+
+  let activeIdx = findInitial();
+
+  function applyTabIndex(idx) {
+    activeIdx = idx;
+    items.forEach((el, i) => {
+      if (typeof el.setAttribute === "function") {
+        el.setAttribute("tabindex", i === activeIdx ? "0" : "-1");
+      }
+    });
+  }
+
+  function findNext(startIdx, delta) {
+    const len = items.length;
+    for (let step = 1; step <= len; step++) {
+      const raw = startIdx + delta * step;
+      if (!loop && (raw < 0 || raw >= len)) return -1;
+      const idx = ((raw % len) + len) % len;
+      if (!isDisabled(items[idx])) return idx;
+    }
+    return -1;
+  }
+
+  function findEdge(fromEnd) {
+    const start = fromEnd ? items.length - 1 : 0;
+    const step = fromEnd ? -1 : 1;
+    for (let i = start; i >= 0 && i < items.length; i += step) {
+      if (!isDisabled(items[i])) return i;
+    }
+    return -1;
+  }
+
+  function moveTo(nextIdx) {
+    if (nextIdx < 0 || nextIdx >= items.length) return;
+    applyTabIndex(nextIdx);
+    const el = items[nextIdx];
+    if (typeof el.focus === "function") el.focus();
+  }
+
+  function isEditableNode(node) {
+    if (!node) return false;
+    const tag = String(node.tagName || node.tag || "").toUpperCase();
+    return tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || Boolean(node.isContentEditable);
+  }
+
+  const prevKeys =
+    orientation === "vertical" ? ["ArrowUp"] : orientation === "both" ? ["ArrowLeft", "ArrowUp"] : ["ArrowLeft"];
+  const nextKeys =
+    orientation === "vertical" ? ["ArrowDown"] : orientation === "both" ? ["ArrowRight", "ArrowDown"] : ["ArrowRight"];
+
+  const cleanups = [];
+  items.forEach((el, idx) => {
+    const onFocus = () => {
+      if (!isDisabled(el)) applyTabIndex(idx);
+    };
+    const onKeyDown = (e) => {
+      if (!e || e.isComposing) return;
+      const target = e.target || (typeof document !== "undefined" ? document.activeElement : null);
+      if (isEditableNode(target)) return;
+      const key = e.key;
+      if (!key) return;
+      let nextIdx = -1;
+      if (nextKeys.includes(key)) nextIdx = findNext(idx, 1);
+      else if (prevKeys.includes(key)) nextIdx = findNext(idx, -1);
+      else if (key === "Home") nextIdx = findEdge(false);
+      else if (key === "End") nextIdx = findEdge(true);
+      else if ((key === "Enter" || key === " ") && onActivate) {
+        if (typeof e.preventDefault === "function") e.preventDefault();
+        if (typeof e.stopPropagation === "function") e.stopPropagation();
+        onActivate(el, idx);
+        return;
+      } else {
+        return;
+      }
+      if (typeof e.preventDefault === "function") e.preventDefault();
+      if (typeof e.stopPropagation === "function") e.stopPropagation();
+      if (nextIdx >= 0) moveTo(nextIdx);
+    };
+    if (typeof el.addEventListener === "function") {
+      el.addEventListener("focus", onFocus);
+      el.addEventListener("keydown", onKeyDown);
+      cleanups.push(() => {
+        if (typeof el.removeEventListener === "function") {
+          el.removeEventListener("focus", onFocus);
+          el.removeEventListener("keydown", onKeyDown);
+        }
+      });
+    }
+  });
+
+  applyTabIndex(activeIdx);
+
+  return {
+    getActiveIndex: () => activeIdx,
+    setActive(idx) {
+      if (idx >= 0 && idx < items.length && !isDisabled(items[idx])) applyTabIndex(idx);
+    },
+    sync: () => applyTabIndex(activeIdx),
+    destroy: () => cleanups.forEach((fn) => fn()),
+  };
+}
+
+function createFocusRecovery(dialogEl, options = {}) {
+  const onClose = typeof options.onClose === "function" ? options.onClose : null;
+  let opener = null;
+  let isOpen = false;
+
+  const isFocusableVisible = (el) =>
+    Boolean(el && !el.hidden && !el.disabled && el.isConnected !== false && typeof el.focus === "function");
+
+  function findDialogFocusTarget() {
+    if (!dialogEl) return null;
+    if (typeof dialogEl.querySelector === "function") {
+      const auto = dialogEl.querySelector("[autofocus]");
+      if (isFocusableVisible(auto)) return auto;
+      const prevBtn = dialogEl.querySelector("[data-dlg-prev]");
+      if (isFocusableVisible(prevBtn)) return prevBtn;
+      const closeBtn = dialogEl.querySelector("[data-dlg-close]");
+      if (isFocusableVisible(closeBtn)) return closeBtn;
+    }
+    if (typeof dialogEl.querySelectorAll === "function") {
+      for (const tag of ["button", "input", "textarea", "select"]) {
+        for (const el of dialogEl.querySelectorAll(tag)) {
+          if (isFocusableVisible(el)) return el;
+        }
+      }
+    }
+    return null;
+  }
+
+  function ensureDialogFocus() {
+    if (!dialogEl) return;
+    const active = typeof document !== "undefined" ? document.activeElement : null;
+    let cur = active;
+    while (cur) {
+      if (cur === dialogEl) return;
+      cur = cur.parentNode || cur.parent || null;
+    }
+    const target = findDialogFocusTarget();
+    if (target) {
+      target.focus();
+      return;
+    }
+    if (typeof dialogEl.focus === "function") dialogEl.focus();
+  }
+
+  function handleClosed() {
+    if (!isOpen && !opener) return;
+    isOpen = false;
+    const target = opener;
+    opener = null;
+    if (onClose) onClose();
+    if (isFocusableVisible(target)) {
+      target.focus();
+    }
+  }
+
+  function open(triggerEl) {
+    if (!dialogEl) return;
+    if (!isOpen && !dialogEl.open) {
+      const active = typeof document !== "undefined" ? document.activeElement : null;
+      const body = typeof document !== "undefined" ? document.body : null;
+      opener = triggerEl || (active && active !== body ? active : null);
+      isOpen = true;
+    }
+    if (!dialogEl.open) {
+      if (typeof dialogEl.showModal === "function") dialogEl.showModal();
+      else {
+        dialogEl.open = true;
+        if (typeof dialogEl.setAttribute === "function") dialogEl.setAttribute("open", "");
+      }
+      ensureDialogFocus();
+    }
+  }
+
+  function close() {
+    if (!dialogEl) return;
+    if (dialogEl.open) {
+      if (typeof dialogEl.close === "function") dialogEl.close();
+      else {
+        dialogEl.open = false;
+        if (typeof dialogEl.removeAttribute === "function") dialogEl.removeAttribute("open");
+      }
+    }
+    handleClosed();
+  }
+
+  if (dialogEl && typeof dialogEl.addEventListener === "function") {
+    dialogEl.addEventListener("close", handleClosed);
+    dialogEl.addEventListener("cancel", (e) => {
+      if (typeof e.preventDefault === "function") e.preventDefault();
+      close();
+    });
+    dialogEl.addEventListener("click", (e) => {
+      if (e && e.target === dialogEl) close();
+    });
+    dialogEl.addEventListener("keydown", (e) => {
+      if (!e || e.isComposing) return;
+      if (e.key === "Escape" && (dialogEl.open || isOpen)) {
+        if (typeof e.preventDefault === "function") e.preventDefault();
+        close();
+      }
+    });
+  }
+
+  return {
+    open,
+    close,
+    getOpener: () => opener,
+    isOpen: () => isOpen || Boolean(dialogEl && dialogEl.open),
+  };
+}
+
+/**
+ * Delegated [data-focus] hover/click cross-highlighting and shared stepper coordinator.
+ */
+
+const focusCtrl = (() => {
+  const focusables = () => Array.from(document.querySelectorAll("[data-focus]"));
+  let userPinnedKeys = null;
+  let activeStepper = null;
+  let hoveredEl = null;
+  const steppers = [];
+
+  function parseKeys(val) {
+    return (val || "")
+      .split(",")
+      .map((s) => s.trim())
+      .filter(Boolean);
+  }
+
+  function currentPinnedKeys() {
+    return userPinnedKeys ?? (activeStepper ? activeStepper.pinnedKeys : null);
+  }
+
+  function applyFocus(keys) {
+    const els = focusables();
+    if (!keys || keys.length === 0) {
+      els.forEach((el) => {
+        el.classList.remove("ib-lit", "ib-dim");
+      });
+      return;
+    }
+    const set = new Set(keys);
+    els.forEach((el) => {
+      const elKeys = parseKeys(el.getAttribute("data-focus"));
+      const match = elKeys.some((k) => set.has(k));
+      el.classList.toggle("ib-lit", match);
+      el.classList.toggle("ib-dim", !match);
+    });
+  }
+
+  function stopOtherPlayers(except) {
+    for (const s of steppers) {
+      if (s !== except) s.stopPlay();
+    }
+  }
+
+  const CLICK_IGNORE =
+    ".ib-stepper-btns, .ib-pick-actions, .ib-pick-filters, .ib-pick-bar-btns, .ib-pick-note-wrap, .ib-pick-overall-wrap, .ib-pick-zoom, .ib-pick-preview, .ib-pick-dialog, .ib-pick-fallback, .ib-theme-toggle";
+
+  // Delegated hover & click cross-highlighting (keeps dynamic .ib-ref elements active)
+  document.addEventListener("mouseover", (e) => {
+    const el = e.target && e.target.closest ? e.target.closest("[data-focus]") : null;
+    if (el === hoveredEl) return;
+    hoveredEl = el;
+    if (!el) {
+      applyFocus(currentPinnedKeys());
+      return;
+    }
+    const keys = parseKeys(el.getAttribute("data-focus"));
+    if (keys.length) applyFocus(keys);
+  });
+
+  document.addEventListener("mouseout", (e) => {
+    if (!hoveredEl) return;
+    const next = e.relatedTarget && e.relatedTarget.closest ? e.relatedTarget.closest("[data-focus]") : null;
+    if (next === hoveredEl) return;
+    hoveredEl = null;
+    applyFocus(currentPinnedKeys());
+  });
+
+  document.addEventListener("click", (e) => {
+    if (e.target && e.target.closest && e.target.closest(CLICK_IGNORE)) return;
+    const el = e.target && e.target.closest ? e.target.closest("[data-focus]") : null;
+    if (!el) return;
+    const keys = parseKeys(el.getAttribute("data-focus"));
+    if (!keys.length) return;
+    const prev = currentPinnedKeys();
+    const same = prev && prev.join(",") === keys.join(",");
+    stopOtherPlayers(null);
+    activeStepper = null;
+    userPinnedKeys = same ? null : keys;
+    applyFocus(currentPinnedKeys());
+  });
+
+  return {
+    parseKeys,
+    applyFocus,
+    currentPinnedKeys,
+    stopOtherPlayers,
+    registerStepper(s) {
+      steppers.push(s);
+    },
+    setActiveStepper(s) {
+      activeStepper = s;
+      userPinnedKeys = null;
+      applyFocus(currentPinnedKeys());
+    },
+    clearStepperIfActive(s) {
+      if (activeStepper === s) {
+        activeStepper = null;
+        userPinnedKeys = null;
+      }
+      applyFocus(currentPinnedKeys());
+    },
+  };
+})();
+
+/**
+ * Pure formatting and clipboard helpers for <ib-picker>.
+ */
+
+function createPickerFormatter(root, cards, state, notes, cfg) {
+  const {
+    mode,
+    isReview,
+    reviewText,
+    likePrefix,
+    skipPrefix,
+    selectPrefix,
+    notePrefix,
+    noteOpen,
+    noteClose,
+    itemSep,
+    groupSep,
+    getOverallNote,
+  } = cfg;
+
+  const oneLine = (s) => String(s || "").replace(/\s+/g, " ").trim();
+  const quote = (text, indent) =>
+    text
+      .replace(/\r\n?/g, "\n")
+      .split("\n")
+      .map((l) => (l.trimEnd() ? `${indent}> ${l.trimEnd()}` : `${indent}>`))
+      .join("\n");
+
+  function formatLabel(card) {
+    const id = card.dataset.optId || "";
+    const title = card.dataset.optTitle || "";
+    const base = title ? `${id} ${title}` : id;
+    const note = (notes.get(id) || "").trim();
+    return note ? `${base}${noteOpen}${note}${noteClose}` : base;
+  }
+
+  function reviewGroups() {
+    const groups = { revise: [], drop: [], approve: [], notes: [] };
+    for (const c of cards) {
+      const id = c.dataset.optId || "";
+      const note = (notes.get(id) || "").trim();
+      const key = state.get(id) || (note ? "notes" : null);
+      if (!key) continue;
+      const title = oneLine(c.dataset.optTitle);
+      const head = `- ${title ? `${oneLine(id)} ${title}` : oneLine(id)}`;
+      groups[key].push(note ? `${head}\n${quote(note, "  ")}` : head);
+    }
+    return groups;
+  }
+
+  function formatReview() {
+    const groups = reviewGroups();
+    const blocks = [];
+    const overall = getOverallNote().trim();
+    if (overall) blocks.push(`## ${reviewText.overall}\n${quote(overall, "")}`);
+    for (const key of ["revise", "drop", "approve", "notes"]) {
+      const items = groups[key];
+      if (items.length) {
+        blocks.push(
+          `## ${reviewText[key]}${reviewText.countOpen}${items.length}${reviewText.countClose}\n${items.join("\n")}`
+        );
+      }
+    }
+    if (!blocks.length) return "";
+    if (oneLine(reviewText.title)) blocks.unshift(`# ${oneLine(reviewText.title)}`);
+    return blocks.join("\n\n");
+  }
+
+  function formatReviewCounts() {
+    const groups = reviewGroups();
+    const parts = ["approve", "revise", "drop"]
+      .filter((key) => groups[key].length)
+      .map((key) => `${reviewText[key]} ${groups[key].length}`);
+    if (groups.notes.length) parts.push(`${reviewText.noteCount} ${groups.notes.length}`);
+    if (getOverallNote().trim()) parts.push(reviewText.overallSet);
+    if (!parts.length) return "";
+    const pending = cards.length - groups.approve.length - groups.revise.length - groups.drop.length;
+    if (pending > 0) parts.push(`${reviewText.pending} ${pending}`);
+    return parts.join(" · ");
+  }
+
+  function formatSummary() {
+    if (isReview) return formatReview();
+    const liked = [];
+    const skipped = [];
+    const selected = [];
+    const standaloneNotes = [];
+    for (const c of cards) {
+      const id = c.dataset.optId || "";
+      const st = state.get(id);
+      const note = (notes.get(id) || "").trim();
+      if (st === "like") liked.push(formatLabel(c));
+      else if (st === "skip") skipped.push(formatLabel(c));
+      else if (st === "select") selected.push(formatLabel(c));
+      else if (note) standaloneNotes.push(formatLabel(c));
+    }
+    const parts = [];
+    if (mode === "triage") {
+      if (liked.length) parts.push(`${likePrefix}${liked.join(itemSep)}`);
+      if (skipped.length) parts.push(`${skipPrefix}${skipped.join(itemSep)}`);
+    } else if (selected.length) {
+      parts.push(`${selectPrefix}${selected.join(itemSep)}`);
+    }
+    if (standaloneNotes.length) {
+      parts.push(`${notePrefix}${standaloneNotes.join(itemSep)}`);
+    }
+    return parts.join(groupSep);
+  }
+
+  return {
+    formatSummary,
+    formatDisplaySummary() {
+      const text = formatSummary();
+      return { text, display: isReview ? formatReviewCounts() : text };
+    },
+  };
+}
+
+async function copyPickerText(text) {
+  if (typeof navigator !== "undefined" && navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
+    try {
+      await navigator.clipboard.writeText(text);
+      return true;
+    } catch {
+      // Fall through to execCommand fallback
+    }
+  }
+  if (typeof document.createElement === "function" && typeof document.execCommand === "function" && document.body) {
+    try {
+      const ta = document.createElement("textarea");
+      ta.value = text;
+      ta.setAttribute("readonly", "");
+      ta.style.position = "fixed";
+      ta.style.opacity = "0";
+      document.body.appendChild(ta);
+      ta.select();
+      const ok = Boolean(document.execCommand("copy"));
+      document.body.removeChild(ta);
+      return ok;
+    } catch {
+      return false;
+    }
+  }
+  return false;
+}
+
+/**
+ * Pure statistics and Markdown/JSON formatting for <ib-picker mode="arena">.
+ * A vote is { task, left: {id, group}, right: {id, group}, verdict, tags, comment } with
+ * verdict one of left | right | tie | both_bad | skip.
+ */
+
+function arenaOneLine(s) {
+  return String(s == null ? "" : s).replace(/\s+/g, " ").trim();
+}
+
+function arenaWinner(vote) {
+  if (vote.verdict === "left") return vote.left.group;
+  if (vote.verdict === "right") return vote.right.group;
+  return null;
+}
+
+// Win rate = (wins + 0.5 x ties) / (wins + losses + ties + both bad). Skips never count.
+function arenaStats(votes, groups) {
+  const rows = new Map(groups.map((g) => [g, { group: g, wins: 0, losses: 0, ties: 0, bothBad: 0, wonTags: {}, lostTags: {} }]));
+  const bump = (bag, tags) => tags.forEach((t) => (bag[t] = (bag[t] || 0) + 1));
+  for (const v of votes) {
+    const l = rows.get(v.left.group);
+    const r = rows.get(v.right.group);
+    if (!l || !r || v.verdict === "skip") continue;
+    if (v.verdict === "left" || v.verdict === "right") {
+      const [win, lose] = v.verdict === "left" ? [l, r] : [r, l];
+      win.wins += 1;
+      lose.losses += 1;
+      bump(win.wonTags, v.tags);
+      bump(lose.lostTags, v.tags);
+    } else if (v.verdict === "tie") {
+      l.ties += 1;
+      r.ties += 1;
+    } else {
+      l.bothBad += 1;
+      r.bothBad += 1;
+      bump(l.lostTags, v.tags);
+      bump(r.lostTags, v.tags);
+    }
+  }
+  return Array.from(rows.values()).map((row) => {
+    const total = row.wins + row.losses + row.ties + row.bothBad;
+    return { ...row, total, winRate: total ? (row.wins + 0.5 * row.ties) / total : null };
+  });
+}
+
+function arenaRawVotes(votes) {
+  return votes.map((v) => ({
+    task: v.task,
+    left: { id: v.left.id, group: v.left.group },
+    right: { id: v.right.id, group: v.right.group },
+    verdict: v.verdict,
+    winner: arenaWinner(v),
+    tags: v.tags.slice(),
+    comment: v.comment,
+  }));
+}
+
+function createArenaFormatter(cfg) {
+  const md = cfg.ui.md;
+  const fill = (tpl, vars) => tpl.replace(/\{(\w+)\}/g, (_, k) => vars[k]);
+  const cell = (s) => arenaOneLine(s).replace(/\|/g, "\\|");
+  const pct = (x) => (x === null ? "—" : `${(x * 100).toFixed(1)}%`);
+  const quote = (text) =>
+    text
+      .replace(/\r\n?/g, "\n")
+      .split("\n")
+      .map((l) => (l.trimEnd() ? `  > ${l.trimEnd()}` : "  >"))
+      .join("\n");
+  const groups = Array.from(new Set(cfg.options.map((o) => o.group)));
+
+  function tagList(bag) {
+    const items = cfg.tags.filter((t) => bag[t]).sort((a, b) => bag[b] - bag[a]);
+    return items.length ? items.map((t) => `${cell(t)} ×${bag[t]}`).join(", ") : md.none;
+  }
+
+  function verdictText(v) {
+    if (v.verdict === "left") return fill(md.wins, { group: cell(v.left.group) });
+    if (v.verdict === "right") return fill(md.wins, { group: cell(v.right.group) });
+    return { tie: md.tie_, both_bad: md.bad_, skip: md.skip_ }[v.verdict];
+  }
+
+  function progressLine(done, total, skipped) {
+    const base = fill(md.progress, { done, total });
+    return skipped ? `${base} (${fill(md.skipped, { n: skipped })})` : base;
+  }
+
+  function formatMarkdown(votes, total) {
+    if (!votes.length) return "";
+    const stats = arenaStats(votes, groups).sort((a, b) => (b.winRate ?? -1) - (a.winRate ?? -1));
+    const skipped = votes.filter((v) => v.verdict === "skip").length;
+    const out = [];
+    if (arenaOneLine(cfg.title)) out.push(`# ${arenaOneLine(cfg.title)}`);
+    out.push(progressLine(votes.length, total, skipped));
+    out.push(
+      `## ${md.stats}\n${md.rateNote}\n\n| ${md.group} | ${md.win} | ${md.loss} | ${md.tie} | ${md.bad} | ${md.rate} |\n| --- | ---: | ---: | ---: | ---: | ---: |\n` +
+        stats.map((r) => `| ${cell(r.group)} | ${r.wins} | ${r.losses} | ${r.ties} | ${r.bothBad} | ${pct(r.winRate)} |`).join("\n")
+    );
+    out.push(
+      `## ${md.reasons}\n${md.reasonsNote}\n\n` +
+        stats.map((r) => `### ${cell(r.group)}\n- ${md.won}${md.colon}${tagList(r.wonTags)}\n- ${md.lost}${md.colon}${tagList(r.lostTags)}`).join("\n\n")
+    );
+    const commented = votes.filter((v) => v.comment.trim());
+    if (commented.length) {
+      out.push(
+        `## ${md.comments} (${commented.length})\n` +
+          commented
+            .map((v) => {
+              const head = `- ${cell(v.task)} · ${cell(v.left.group)} (${cell(v.left.id)}) vs ${cell(v.right.group)} (${cell(v.right.id)}) → ${verdictText(v)}`;
+              return `${head}\n${quote(v.comment.trim())}`;
+            })
+            .join("\n")
+      );
+    }
+    // Backticks become ` (still valid JSON) so a comment can never close the fence.
+    const rows = arenaRawVotes(votes).map((v) => `  ${JSON.stringify(v)}`);
+    const json = `[\n${rows.join(",\n")}\n]`.replace(/`/g, "\\u0060");
+    out.push(`## ${md.raw}\n\`\`\`json\n${json}\n\`\`\``);
+    return out.join("\n\n");
+  }
+
+  return {
+    formatMarkdown,
+    progressLine,
+    stats: (votes) => arenaStats(votes, groups),
+  };
+}
+
+/**
+ * <ib-picker mode="arena">: blind pairwise comparison. One pair at a time, labelled only A / B;
+ * candidate metadata stays in memory and never reaches the visible DOM.
+ */
+
+(() => {
+  document.querySelectorAll(".ib-picker").forEach((root) => {
+    if (root.dataset.mode !== "arena") return;
+    let cfg = null;
+    try {
+      cfg = JSON.parse(root.dataset.arena || "");
+    } catch {
+      return;
+    }
+    const { options, tags, ui } = cfg;
+    const pool = Array.from(root.querySelectorAll("[data-arena-media]"));
+    const views = [0, 1].map((k) => root.querySelector(`[data-arena-view="${k}"]`));
+    const taskEl = root.querySelector("[data-arena-task]");
+    const pairEl = root.querySelector("[data-arena-pair]");
+    const doneEl = root.querySelector("[data-arena-done]");
+    const voteBtns = Array.from(root.querySelectorAll("[data-arena-vote]"));
+    const tagBtns = Array.from(root.querySelectorAll("[data-arena-tag]"));
+    const commentEl = root.querySelector("[data-arena-comment]");
+    const progressEl = root.querySelector("[data-arena-progress]");
+    const undoBtn = root.querySelector("[data-arena-undo]");
+    const copyBtn = root.querySelector("[data-arena-copy]");
+    const fallbackEl = root.querySelector(".ib-pick-fallback");
+    const dialog = root.querySelector(".ib-pick-dialog");
+    const fmt = createArenaFormatter(cfg);
+    const copyDefault = copyBtn.textContent;
+
+    // Every pair of candidates from different groups inside one task, in random order and sides.
+    const shuffle = (list) => {
+      for (let i = list.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [list[i], list[j]] = [list[j], list[i]];
+      }
+      return list;
+    };
+    const byTask = new Map();
+    options.forEach((o, i) => byTask.set(o.task, (byTask.get(o.task) || []).concat(i)));
+    const pairs = [];
+    for (const ids of byTask.values()) {
+      for (let x = 0; x < ids.length; x++) {
+        for (let y = x + 1; y < ids.length; y++) {
+          if (options[ids[x]].group !== options[ids[y]].group) pairs.push(shuffle([ids[x], ids[y]]));
+        }
+      }
+    }
+    shuffle(pairs);
+
+    const votes = [];
+    let picked = new Set();
+    let zoomSide = null;
+    const current = () => pairs[votes.length] || null;
+    const side = (i) => ({ id: options[i].id, group: options[i].group });
+
+    const pairSides = () => {
+      const [l, r] = current();
+      return { task: options[l].task, left: side(l), right: side(r) };
+    };
+
+    function emit(type, detail) {
+      if (typeof CustomEvent !== "function" || typeof root.dispatchEvent !== "function") return;
+      try {
+        root.dispatchEvent(new CustomEvent(type, { bubbles: true, detail }));
+      } catch {
+        // Minimal test DOMs may lack a full EventTarget
+      }
+    }
+
+    function mediaInto(el, optionIndex, label) {
+      el.innerHTML = pool[optionIndex].innerHTML;
+      el.querySelectorAll("img").forEach((img) => img.setAttribute("alt", label));
+    }
+
+    function syncTags() {
+      tagBtns.forEach((b) => {
+        const on = picked.has(Number(b.dataset.arenaTag));
+        b.classList.toggle("is-active", on);
+        b.setAttribute("aria-pressed", on ? "true" : "false");
+        b.disabled = !current();
+      });
+    }
+
+    function render() {
+      const pair = current();
+      const done = !pair;
+      pairEl.hidden = done;
+      doneEl.hidden = !done;
+      commentEl.hidden = done;
+      voteBtns.forEach((b) => {
+        b.disabled = done;
+      });
+      syncTags();
+      if (!done) {
+        if (taskEl) taskEl.textContent = options[pair[0]].task;
+        mediaInto(views[0], pair[0], "A");
+        mediaInto(views[1], pair[1], "B");
+      }
+      const skipped = votes.filter((v) => v.verdict === "skip").length;
+      progressEl.textContent = fmt.progressLine(votes.length, pairs.length, skipped);
+      undoBtn.disabled = !votes.length;
+      if (fallbackEl) {
+        fallbackEl.hidden = true;
+        fallbackEl.value = "";
+      }
+    }
+
+    function vote(verdict) {
+      if (!current()) return;
+      votes.push({
+        ...pairSides(),
+        verdict,
+        tags: tags.filter((_, i) => picked.has(i)),
+        comment: commentEl.value.trim(),
+      });
+      picked = new Set();
+      commentEl.value = "";
+      render();
+      emit("ib:picker-change", { source: "human", done: votes.length, total: pairs.length });
+    }
+
+    function undo() {
+      const last = votes.pop();
+      if (!last) return;
+      picked = new Set(last.tags.map((t) => tags.indexOf(t)));
+      commentEl.value = last.comment;
+      render();
+      emit("ib:picker-change", { source: "human", done: votes.length, total: pairs.length });
+    }
+
+    voteBtns.forEach((b) => b.addEventListener("click", () => vote(b.dataset.arenaVote)));
+    tagBtns.forEach((b) =>
+      b.addEventListener("click", () => {
+        const i = Number(b.dataset.arenaTag);
+        if (picked.has(i)) picked.delete(i);
+        else picked.add(i);
+        syncTags();
+      })
+    );
+    undoBtn.addEventListener("click", undo);
+
+    // Shortcuts: 1 / 2 pick a side, T tie, B both bad, S skip, U undo. Typing in a field never votes.
+    const KEYS = { 1: "left", 2: "right", t: "tie", b: "both_bad", s: "skip" };
+    document.addEventListener("keydown", (e) => {
+      if (!e || e.defaultPrevented || e.repeat || e.ctrlKey || e.metaKey || e.altKey || (dialog && dialog.open)) return;
+      const tag = String((e.target && (e.target.tagName || e.target.tag)) || "").toUpperCase();
+      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || (e.target && e.target.isContentEditable)) return;
+      const key = String(e.key || "").toLowerCase();
+      if (key === "u") {
+        if (e.preventDefault) e.preventDefault();
+        undo();
+      } else if (Object.hasOwn(KEYS, key)) {
+        if (e.preventDefault) e.preventDefault();
+        vote(KEYS[key]);
+      }
+    });
+
+    // Zoom reuses the picker dialog; it only ever shows the A / B label and the media.
+    const q = (sel) => (dialog ? dialog.querySelector(sel) : null);
+    const stageEl = q(".ib-pick-dlg-stage");
+    const recovery = dialog ? createFocusRecovery(dialog, { onClose: () => (zoomSide = null) }) : null;
+    function renderZoom() {
+      const pair = current();
+      if (!pair || zoomSide === null) return;
+      const label = zoomSide ? "B" : "A";
+      q(".ib-pick-dlg-id").textContent = label;
+      q(".ib-pick-dlg-pos").textContent = `${zoomSide + 1}/2`;
+      mediaInto(stageEl, pair[zoomSide], label);
+    }
+    function openZoom(k, trigger) {
+      zoomSide = k;
+      renderZoom();
+      recovery.open(trigger);
+    }
+    const stepZoom = () => {
+      zoomSide = 1 - zoomSide;
+      renderZoom();
+    };
+    if (dialog) {
+      q("[data-dlg-prev]").addEventListener("click", stepZoom);
+      q("[data-dlg-next]").addEventListener("click", stepZoom);
+      q("[data-dlg-close]").addEventListener("click", () => recovery.close());
+      dialog.addEventListener("keydown", (e) => {
+        if (!e || e.defaultPrevented || (e.key !== "ArrowLeft" && e.key !== "ArrowRight")) return;
+        if (e.preventDefault) e.preventDefault();
+        stepZoom();
+      });
+      root.querySelectorAll("[data-arena-zoom]").forEach((el) => {
+        el.addEventListener("click", () => {
+          const btn = root.querySelector(`button[data-arena-zoom="${el.dataset.arenaZoom}"]`);
+          openZoom(Number(el.dataset.arenaZoom), btn || el);
+        });
+      });
+    }
+
+    let resetTimer = null;
+    const flash = (label) => {
+      copyBtn.textContent = label;
+      if (resetTimer) clearTimeout(resetTimer);
+      resetTimer = setTimeout(() => {
+        copyBtn.textContent = copyDefault;
+        resetTimer = null;
+      }, 1600);
+    };
+    copyBtn.addEventListener("click", async () => {
+      const text = fmt.formatMarkdown(votes, pairs.length);
+      if (!text) {
+        flash(ui.emptyCopy);
+        return;
+      }
+      if (await copyPickerText(text)) {
+        if (fallbackEl) fallbackEl.hidden = true;
+        flash(ui.copied);
+        return;
+      }
+      if (fallbackEl) {
+        fallbackEl.value = text;
+        fallbackEl.hidden = false;
+        if (typeof fallbackEl.focus === "function") fallbackEl.focus();
+        if (typeof fallbackEl.select === "function") fallbackEl.select();
+      }
+      flash(ui.fallback);
+    });
+
+    root.__ibPicker = {
+      mode: "arena",
+      decisions: [],
+      getState() {
+        const pair = current();
+        return {
+          mode: "arena",
+          progress: {
+            done: votes.length,
+            total: pairs.length,
+            skipped: votes.filter((v) => v.verdict === "skip").length,
+          },
+          finished: !pair,
+          current: pair ? pairSides() : null,
+          groups: fmt.stats(votes).map(({ wonTags, lostTags, ...row }) => row),
+          summary: fmt.formatMarkdown(votes, pairs.length),
+        };
+      },
+      propose: () => ({
+        ok: false,
+        blocked: false,
+        error: "arena_blind_only",
+        message: "mode=arena is a blind comparison: only the human can vote, agents cannot propose decisions.",
+      }),
+      setFilter: () => ({ ok: false, error: "no_filter", message: "mode=arena has no group filter (groups stay hidden)." }),
+      isHumanLocked: () => false,
+    };
+
+    render();
+  });
+})();
+})();
+</script>
+</body>
+</html>

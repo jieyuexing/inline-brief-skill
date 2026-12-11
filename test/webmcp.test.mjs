@@ -303,3 +303,39 @@ test("webmcp runtime: mixed triage and review pickers advertise the union of the
   const bad = await env.invoke("propose_decision", { pickerIndex: 0, optionId: "A", decision: "approve" });
   assert.equal(bad.error, "invalid_decision");
 });
+
+test("webmcp runtime: arena pickers report blind progress and refuse every agent proposal", async () => {
+  const img = "data:image/png;base64,AAAA";
+  const src = `<ib-page title="Arena" lang="en">
+  <ib-picker title="Blind" mode="arena">
+    <ib-option id="a1" task="T" group="Alpha" title="a1" src="${img}"></ib-option>
+    <ib-option id="b1" task="T" group="Beta" title="b1" src="${img}"></ib-option>
+  </ib-picker>
+</ib-page>`;
+  const { html, errors } = compileSource(src, { standalone: true, webmcp: true });
+  assert.deepEqual(errors, []);
+  const env = runCompiledInVm(html, { withModelContext: true });
+  await env.win.__inlineBriefWebMCP.ready;
+
+  const before = await env.invoke("get_picker_state");
+  assert.equal(before.mode, "arena");
+  assert.deepEqual(before.progress, { done: 0, total: 1, skipped: 0 });
+  assert.equal(before.finished, false);
+  assert.equal(before.summary, "");
+
+  const refused = await env.invoke("propose_decision", { optionId: "a1", decision: "clear", note: "I pick this" });
+  assert.equal(refused.ok, false);
+  assert.equal(refused.error, "arena_blind_only");
+  const noFilter = await env.invoke("set_picker_filter", { group: "Alpha" });
+  assert.equal(noFilter.ok, false);
+  assert.equal(noFilter.error, "no_filter");
+
+  const picker = env.page.root.querySelector(".ib-arena");
+  await env.page.click(picker.querySelector('[data-arena-vote="left"]'));
+  const after = await env.invoke("get_picker_state");
+  assert.deepEqual(after.progress, { done: 1, total: 1, skipped: 0 });
+  assert.equal(after.finished, true);
+  assert.equal(after.current, null);
+  assert.deepEqual(after.groups.map((g) => g.winRate).sort(), [0, 1]);
+  assert.match(after.summary, /^# Blind\n\nCompared 1 \/ 1\n/);
+});

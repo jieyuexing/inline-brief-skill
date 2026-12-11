@@ -11,6 +11,7 @@
   };
 
   document.querySelectorAll(".ib-picker").forEach((root) => {
+    if (root.dataset.mode === "arena") return; // picker-arena.js owns the blind comparison board
     const mode = MODE_ACTS[root.dataset.mode] ? root.dataset.mode : "triage";
     const decisions = MODE_ACTS[mode].concat("clear");
     const isReview = mode === "review";

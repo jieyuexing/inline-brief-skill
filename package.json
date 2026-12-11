@@ -1,6 +1,6 @@
 {
   "name": "inline-brief-skill",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "description": "Agent skill and zero-dependency compiler that turns evidence into interactive HTML briefs & visual pickers — theme-native for T3 Code's html_render, or --standalone with Dark/Light themes for Claude Code, Codex, Cursor, and any browser. Unofficial community skill, not affiliated with T3 Tools Inc.",
   "license": "MIT",
   "type": "module",
@@ -19,7 +19,7 @@
   ],
   "scripts": {
     "test": "node --test test/*.test.mjs",
-    "build:examples": "node skills/inline-brief/scripts/compile.mjs examples/cache-read-path.src.html examples/cache-read-path.html && node skills/inline-brief/scripts/compile.mjs examples/repo-health-audit.src.html examples/repo-health-audit.html && node skills/inline-brief/scripts/compile.mjs examples/visual-direction-picker.src.html examples/visual-direction-picker.html",
+    "build:examples": "node skills/inline-brief/scripts/compile.mjs examples/cache-read-path.src.html examples/cache-read-path.html && node skills/inline-brief/scripts/compile.mjs examples/repo-health-audit.src.html examples/repo-health-audit.html && node skills/inline-brief/scripts/compile.mjs examples/visual-direction-picker.src.html examples/visual-direction-picker.html && node skills/inline-brief/scripts/compile.mjs examples/arena-blind-comparison.src.html examples/arena-blind-comparison.html",
     "build:webmcp-demo": "node scripts/build-webmcp-demo.mjs"
   },
   "engines": {

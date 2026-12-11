@@ -40,7 +40,7 @@
     {
       name: "get_picker_state",
       description:
-        "Read current human and agent selections, notes, active filter, and human-locked option flags from the inline-brief picker. Review-mode pickers also return the human-only overallNote and a Markdown review sheet as summary.",
+        "Read current human and agent selections, notes, active filter, and human-locked option flags from the inline-brief picker. Review-mode pickers also return the human-only overallNote and a Markdown review sheet as summary. Arena-mode pickers return the blind-comparison progress, the per-approach record and the Markdown results as summary.",
       inputSchema: {
         type: "object",
         properties: { ...pickerIndexProp },
@@ -56,7 +56,7 @@
     {
       name: "propose_decision",
       description:
-        "Propose a decision or short note for an option in the picker (review mode: approve, revise or drop). Respects the Human Priority Lock: options already marked or annotated by the human cannot be overwritten and return blocked=true with reason='human_locked'. The review-mode overall note is human-only and cannot be proposed.",
+        "Propose a decision or short note for an option in the picker (review mode: approve, revise or drop). Respects the Human Priority Lock: options already marked or annotated by the human cannot be overwritten and return blocked=true with reason='human_locked'. The review-mode overall note is human-only and cannot be proposed. Arena-mode (blind comparison) pickers reject every proposal: only the human votes.",
       inputSchema: {
         type: "object",
         properties: {

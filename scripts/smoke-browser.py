@@ -6,6 +6,7 @@ the sandboxed iframe), clicks the real controls and checks that the DOM state ch
 
   <ib-stepper>  Next / Prev / dots / Play / All, linked highlight on flow nodes and lane steps
   <ib-picker>   group filter, Shortlist / Skip, short note, zoom dialog and paging, copy fallback
+  arena         blind pairs: shortcuts, tags, comment, undo, zoom, no group names in the visible DOM, copied sheet
   hover         a flow node lights its peers in other figures and clears on leave
 
 Every run also fails on any pageerror or console.error, and at 390px on document-level
@@ -118,8 +119,69 @@ def check_stepper(page, check):
     check("All clears highlight and returns to step 1", page.locator(".ib-lit, .ib-dim").count() == 0 and title.inner_text().startswith(f"1/{total}"))
 
 
+def arena_leaks(page):
+    """Group names and option ids found in anything a person can read or hear (hidden media pool excluded)."""
+    return page.evaluate("""() => {
+      const root = document.querySelector('.ib-arena');
+      const cfg = JSON.parse(root.dataset.arena);
+      const secrets = [...new Set(cfg.options.flatMap(o => [o.group, o.id, o.title]))];
+      const seen = [];
+      const walk = (el) => {
+        if (el.hidden) return;
+        for (const a of el.attributes) if (['title', 'alt', 'placeholder'].includes(a.name) || a.name.startsWith('aria-')) seen.push(a.value);
+        for (const n of el.childNodes) n.nodeType === 3 ? seen.push(n.data) : n.nodeType === 1 && walk(n);
+      };
+      walk(root);
+      const text = seen.join('\\n') + '\\n' + root.innerText;
+      return secrets.filter(x => text.includes(x));
+    }""")
+
+
+def check_arena(page, check, width):
+    root = page.locator(".ib-arena")
+    if not root.count():
+        return
+    state = lambda: page.evaluate("document.querySelector('.ib-arena').__ibPicker.getState()")
+    total = state()["progress"]["total"]
+    check("arena starts at 0 of the pair total", state()["progress"]["done"] == 0 and total > 1, str(state()["progress"]))
+    check("arena shows only A / B labels", arena_leaks(page) == [], str(arena_leaks(page)))
+    tops = page.eval_on_selector_all(".ib-arena-slot", "els => els.map(e => e.getBoundingClientRect().top)")
+    check("arena pair is side by side, stacked at 390px", (tops[1] > tops[0] + 50) == (width < 560), str(tops))
+    page.locator('button[data-arena-zoom="0"]').click()
+    check("arena zoom opens and names only A", page.evaluate("document.querySelector('.ib-pick-dialog').open") and page.inner_text(".ib-pick-dlg-id") == "A")
+    check("arena zoom leaks nothing", arena_leaks(page) == [])
+    page.keyboard.press("1")
+    check("shortcuts pause while zoom is open", state()["progress"]["done"] == 0)
+    page.locator("[data-dlg-close]").click()
+    page.locator('[data-arena-tag="0"]').click()
+    comment = page.locator("[data-arena-comment]")
+    comment.click()
+    page.keyboard.type("s12tu")
+    check("typing in the comment never votes", state()["progress"]["done"] == 0 and comment.input_value() == "s12tu")
+    page.locator("[data-arena-vote]").first.click()
+    check("a vote clears tags and comment", comment.input_value() == "" and page.locator('.ib-arena-reasons [aria-pressed="true"]').count() == 0)
+    page.mouse.click(1, 1)
+    page.keyboard.press("2")
+    page.keyboard.press("u")
+    check("U undoes the last vote", state()["progress"]["done"] == 1)
+    page.keyboard.press("s")
+    check("S skips", state()["progress"]["skipped"] == 1)
+    while not state()["finished"]:
+        page.keyboard.press("t")
+        check_ok = arena_leaks(page) == []
+        if not check_ok:
+            check("arena stays blind while voting", False)
+            break
+    check("arena finishes and hides the pair", state()["finished"] and not page.locator(".ib-arena-pair").is_visible() and page.locator("[data-arena-done]").is_visible())
+    page.locator("[data-arena-copy]").click()
+    fallback = page.locator(".ib-pick-fallback")
+    sheet = fallback.input_value()
+    votes = json.loads(sheet.split("```json\n")[1].split("\n```")[0]) if "```json" in sheet else []
+    check("copy reveals the sheet with raw votes", fallback.is_visible() and len(votes) == total and "## Reasons" in sheet, f"{len(votes)} votes")
+
+
 def check_picker(page, check):
-    root = page.locator(".ib-picker").first
+    root = page.locator('.ib-picker:not([data-mode="arena"])').first
     if not root.count():
         return
     cards = root.locator(".ib-opt")
@@ -190,6 +252,7 @@ def run(browser, path, width, height, appearance, check, standalone=False):
         check("theme variables applied", page.evaluate("getComputedStyle(document.documentElement).getPropertyValue('--card').trim()") == THEME[appearance]["--card"])
     check_stepper(page, check)
     check_picker(page, check)
+    check_arena(page, check, width)
     check_hover(page, check)
     if width < 560:
         sw = page.evaluate("[document.documentElement.scrollWidth, document.documentElement.clientWidth]")
