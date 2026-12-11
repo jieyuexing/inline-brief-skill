@@ -962,6 +962,7 @@ const ARENA_TEXT = {
     copied: "已复制",
     fallback: "已选中，按 ⌘C 复制",
     emptyCopy: "先比一对再复制",
+    earlyCopy: "还没比完，再点一次提前揭晓",
     zoom: "⤢ 放大",
     zoomOne: "放大",
     verdicts: "判定",
@@ -1011,6 +1012,7 @@ const ARENA_TEXT = {
     copied: "Copied",
     fallback: "Selected — press Ctrl/Cmd+C",
     emptyCopy: "Compare a pair first",
+    earlyCopy: "Not finished: click again to reveal",
     zoom: "⤢ Zoom",
     zoomOne: "Zoom",
     verdicts: "Verdict",
@@ -1096,7 +1098,7 @@ function renderArena(attrs, parsed, line, ctx) {
     hideTask: "hide-task" in attrs,
     tags,
     options: parsed.map((o) => ({ id: o.id, task: o.task, group: o.group })),
-    ui: { emptyCopy: t.emptyCopy, copied: t.copied, fallback: t.fallback, md: t.md },
+    ui: { emptyCopy: t.emptyCopy, earlyCopy: t.earlyCopy, copied: t.copied, fallback: t.fallback, md: t.md },
   };
   const slot = (k, label) => `<div class="ib-arena-slot">
         <div class="ib-pick-media ib-arena-media">

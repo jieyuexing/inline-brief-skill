@@ -195,13 +195,16 @@
       });
     }
 
+    // Copying reveals the groups behind every judged pair, so an unfinished arena asks for a second click.
     let resetTimer = null;
+    let revealArmed = false;
     const flash = (label) => {
       copyBtn.textContent = label;
       if (resetTimer) clearTimeout(resetTimer);
       resetTimer = setTimeout(() => {
         copyBtn.textContent = copyDefault;
         resetTimer = null;
+        revealArmed = false;
       }, 1600);
     };
     copyBtn.addEventListener("click", async () => {
@@ -210,6 +213,12 @@
         flash(ui.emptyCopy);
         return;
       }
+      if (current() && !revealArmed) {
+        flash(ui.earlyCopy);
+        revealArmed = true;
+        return;
+      }
+      revealArmed = false;
       if (await copyPickerText(text)) {
         if (fallbackEl) fallbackEl.hidden = true;
         flash(ui.copied);

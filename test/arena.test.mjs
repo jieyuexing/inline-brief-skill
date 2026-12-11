@@ -365,6 +365,9 @@ test("arena copy: skips are listed but never counted, and an empty copy asks for
   await a.vote("left");
   assert.equal(a.q("[data-arena-progress]").textContent, "Compared 2 / 4 (skipped 1)");
   await a.copy();
+  assert.equal(copy.textContent, "Not finished: click again to reveal", "an unfinished arena never reveals groups on one click");
+  assert.deepEqual(a.pg.clipboard, []);
+  await a.copy();
   const md = a.pg.clipboard[0];
   assert.match(md, /^# Blind test\n\nCompared 2 \/ 4 \(skipped 1\)\n/);
   const rows = md.split("\n").filter((l) => /^\| Zq/.test(l));
@@ -379,6 +382,8 @@ test("arena copy: a blocked clipboard reveals selected plain text that the next 
   const fallback = a.q(".ib-pick-fallback");
   assert.ok(fallback.hidden);
   await a.vote("left");
+  await a.copy();
+  assert.ok(fallback.hidden);
   await a.copy();
   assert.ok(!fallback.hidden);
   assert.ok(fallback.selected);
@@ -403,6 +408,8 @@ test("arena zh page localizes buttons, progress, default tags and the copied she
   assert.equal(a.q("[data-arena-progress]").textContent, "已比 0 / 4");
   await a.tag(0);
   await a.vote("left");
+  await a.copy();
+  assert.equal(a.q("[data-arena-copy]").textContent, "还没比完，再点一次提前揭晓");
   await a.copy();
   const md = a.pg.clipboard[0];
   assert.match(md, /^# Blind test\n\n已比 1 \/ 4\n\n## 各做法战绩\n/);
