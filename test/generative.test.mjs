@@ -161,6 +161,30 @@ function genPage(rng, text, { rawLt = false } = {}) {
     details() {
       return [`<ib-details summary=${A("summary")}>`, `<div>${encText(text("desc"))}</div>`, "</ib-details>"];
     },
+    figure() {
+      const usePreview = rng.bool();
+      const fit = rng.pick(["", ' fit="contain"', ' fit="cover"', ' fit="pixel"']);
+      const head = `${rng.bool() ? ` title=${A("title")}` : ""}${rng.bool() ? ` sub=${A("sub")}` : ""}${rng.bool() ? ` caption=${A("caption")}` : ""}${focus()}`;
+      if (usePreview) {
+        return [
+          `<ib-figure${head}${fit}>`,
+          `<ib-preview><svg viewBox="0 0 10 10" width="10" height="10"><rect width="10" height="10" fill="var(--card)" stroke="var(--border)" /></svg></ib-preview>`,
+          "</ib-figure>",
+        ];
+      }
+      return [`<ib-figure src="${TINY_PNG}" alt=${A("alt")}${head}${fit} />`];
+    },
+    section() {
+      const id = rng.bool() ? ` id="sec-${rng.int(1, 99)}"` : "";
+      const badge = rng.bool() ? ` badge=${A("badge")}` : "";
+      const sub = rng.bool() ? ` sub=${A("sub")}` : "";
+      return [
+        `<ib-section title=${A("title")}${id}${sub}${badge}${tone()}${focus()}>`,
+        ...blocks.prose(),
+        ...(rng.bool() ? blocks.figure() : []),
+        "</ib-section>",
+      ];
+    },
     prose() {
       return [`<p>${encText(text("prose"))} <span class="ib-ref" data-focus="${rng.pick(FOCUS)}">ref</span></p>`];
     },

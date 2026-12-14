@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<meta name="generator" content="inline-brief 0.6.0" />
+<meta name="generator" content="inline-brief 0.7.0" />
 <title>Arena: blind pairwise comparison of three drawing approaches</title>
 <style>
 * { box-sizing: border-box; }
@@ -498,6 +498,251 @@ details.ib-fold pre {
   font-family: var(--font-mono, monospace);
   font-size: 11px;
   color: var(--foreground);
+}
+
+/* Full-width reading figure */
+.ib-figure {
+  margin: 0;
+  transition: border-color 140ms ease, opacity 140ms ease;
+}
+
+.ib-figure[data-focus] {
+  cursor: pointer;
+}
+
+.ib-figure.ib-lit {
+  border-color: var(--info);
+}
+
+.ib-figure-head {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-bottom: 10px;
+}
+
+.ib-figure-head > * {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+.ib-figure-media {
+  width: 100%;
+  background: var(--secondary);
+  border: 1px solid var(--border);
+  border-radius: calc(var(--radius, 8px) - 2px);
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+
+.ib-figure-img {
+  width: 100%;
+  height: auto;
+  max-width: 100%;
+  display: block;
+}
+
+.ib-figure-img.ib-fit-contain {
+  object-fit: contain;
+}
+
+.ib-figure-img.ib-fit-cover {
+  max-height: 480px;
+  object-fit: cover;
+}
+
+.ib-figure-img.ib-fit-pixel {
+  object-fit: contain;
+  image-rendering: pixelated;
+}
+
+.ib-figure-preview {
+  width: 100%;
+}
+
+.ib-figure-preview svg {
+  width: 100%;
+  height: auto;
+  max-width: 100%;
+  display: block;
+}
+
+/* Long-form topic section */
+.ib-section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+  padding-top: 4px;
+  transition: opacity 140ms ease;
+}
+
+.ib-section + .ib-section {
+  margin-top: 6px;
+}
+
+.ib-section[data-focus] > .ib-section-head {
+  cursor: pointer;
+}
+
+.ib-section.ib-lit .ib-section-title {
+  color: var(--info);
+}
+
+.ib-section-head {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--border);
+}
+
+.ib-section-info .ib-section-head { border-left: 3px solid var(--info); padding-left: 10px; }
+.ib-section-ok .ib-section-head { border-left: 3px solid var(--success); padding-left: 10px; }
+.ib-section-warn .ib-section-head { border-left: 3px solid var(--warning); padding-left: 10px; }
+.ib-section-danger .ib-section-head { border-left: 3px solid var(--destructive); padding-left: 10px; }
+
+.ib-section-title-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.ib-section-title {
+  margin: 0;
+  font-size: 14.5px;
+  font-weight: 700;
+  line-height: 1.35;
+  color: var(--foreground);
+  overflow-wrap: anywhere;
+}
+
+.ib-section-sub {
+  font-size: 11.5px;
+  color: var(--muted-foreground);
+  overflow-wrap: anywhere;
+}
+
+.ib-section-badge {
+  font-size: 10.5px;
+  font-family: var(--font-mono, monospace);
+  padding: 1px 7px;
+  border-radius: 99px;
+  border: 1px solid var(--border);
+  color: var(--muted-foreground);
+  white-space: nowrap;
+}
+
+.ib-section-badge.ib-badge-info { color: var(--info); border-color: var(--info); }
+.ib-section-badge.ib-badge-ok { color: var(--success); border-color: var(--success); }
+.ib-section-badge.ib-badge-warn { color: var(--warning); border-color: var(--warning); }
+.ib-section-badge.ib-badge-danger { color: var(--destructive); border-color: var(--destructive); }
+
+.ib-section-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+.ib-section-body > p,
+.ib-section-body > ul,
+.ib-section-body > ol {
+  margin: 0;
+  color: var(--foreground);
+  line-height: 1.6;
+}
+
+.ib-section-body > ul,
+.ib-section-body > ol {
+  padding-left: 18px;
+}
+
+.ib-section-body li + li {
+  margin-top: 3px;
+}
+
+.ib-section-body code {
+  font-family: var(--font-mono, monospace);
+  font-size: 0.9em;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: var(--code-background, var(--secondary));
+  color: var(--code-foreground, var(--foreground));
+}
+
+.ib-section-body pre {
+  margin: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: calc(var(--radius, 8px) - 2px);
+  background: var(--code-background, var(--secondary));
+  color: var(--code-foreground, var(--foreground));
+  overflow-x: auto;
+  font-family: var(--font-mono, monospace);
+  font-size: 11.5px;
+  line-height: 1.5;
+  max-width: 100%;
+}
+
+.ib-section-body pre code {
+  padding: 0;
+  background: transparent;
+  border-radius: 0;
+  font-size: inherit;
+}
+
+.ib-table-wrap {
+  width: 100%;
+  max-width: 100%;
+  overflow-x: auto;
+  border: 1px solid var(--border);
+  border-radius: calc(var(--radius, 8px) - 2px);
+  background: var(--card);
+}
+
+.ib-table-wrap table,
+.ib-section-body table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--foreground);
+}
+
+.ib-section-body > table {
+  display: block;
+  max-width: 100%;
+  overflow-x: auto;
+  border: 1px solid var(--border);
+  border-radius: calc(var(--radius, 8px) - 2px);
+  background: var(--card);
+}
+
+.ib-table-wrap th,
+.ib-table-wrap td,
+.ib-section-body th,
+.ib-section-body td {
+  padding: 7px 10px;
+  text-align: left;
+  border-bottom: 1px solid var(--border);
+  vertical-align: top;
+}
+
+.ib-table-wrap th,
+.ib-section-body th {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--muted-foreground);
+  background: var(--secondary);
+  white-space: nowrap;
+}
+
+.ib-table-wrap tr:last-child td,
+.ib-section-body tr:last-child td {
+  border-bottom: 0;
 }
 
 /* Interactive visual picker */
@@ -1207,6 +1452,7 @@ textarea.ib-pick-note {
   .ib-bar-row { grid-template-columns: minmax(112px, 140px) 1fr auto; }
   .ib-flow-svg { min-width: 540px; }
   .ib-pick-dlg-stage { height: 240px; }
+  .ib-figure-img.ib-fit-cover { max-height: 320px; }
 }
 
 </style>

@@ -168,11 +168,55 @@ Lets the user filter candidates by category, mark choices directly on screen, an
 - `--standalone --webmcp`: `get_picker_state` returns `progress` (`done`, `total`, `skipped`), `finished`, `current` (the pair being judged, with groups; agents only read), per-approach `groups` stats and the Markdown as `summary`. `propose_decision` always fails with `error: "arena_blind_only"` and `set_picker_filter` with `no_filter`: only the human votes.
 - Static checks (each reports a line number): every option has `task`, `group` and an image or preview; every task has at least 2 different groups; a group appears once per task; `tags`, when written, is not empty after splitting on `|`; at most one arena per page. Put approach names in `group` only: never in `title`, `alt` or the image itself, and never let the pictures carry a visible watermark or label that identifies the approach.
 
-## 8. `<ib-grid>` - two-column wrapper
+## 8. `<ib-figure>` - full-width reading figure
+
+Pure-reading, full-width image or inline SVG diagram (no approval buttons, no note inputs, no card-crop overlay). Renders a bare `<img>` inside a full-width card so screenshots remain legible across desktop and mobile and stay compatible with T3's native image lightbox.
+
+```html
+<ib-figure title="Checkout smoke pass" sub="Chromium 1440×900 · dark" src="imgs/checkout-pass.png" fit="contain" caption="All 3 payment assertions rendered with zero console errors." focus="checkout" />
+```
+
+Or with an inline `<ib-preview>` SVG sketch instead of `src`:
+
+```html
+<ib-figure title="Partition layout" caption="Hot keys route to shard 0..3." focus="shards">
+  <ib-preview>
+    <svg viewBox="0 0 640 180"><rect width="640" height="180" fill="var(--secondary)" stroke="var(--border)" /></svg>
+  </ib-preview>
+</ib-figure>
+```
+
+- **Media (choose exactly one):** provide either `src` (relative local `.png/.jpg/.jpeg/.webp/.gif` inside the `.src.html` directory or `data:image/...`, sharing the same security checks and `1.5 MiB` warn / `6 MiB` error page budget with `<ib-option>`) OR a single inner `<ib-preview>...</ib-preview>`. Missing both or providing both is a compiler error.
+- `title`, `sub`, `caption` (bottom takeaway line), `alt` (defaults to `title` if omitted), and `focus` are optional.
+- `fit`: `contain` (default — preserves full aspect ratio at full width without cropping), `cover` (caps height and crops excess), or `pixel` (`image-rendering: pixelated`).
+
+## 9. `<ib-section>` - topic section container
+
+Clean, restrained vertical section for long-form linear reading reports (test reports, handoffs, postmortems, guides). Uses a crisp heading, optional badge, and hairline divider rather than heavy nested card borders.
+
+```html
+<ib-section id="db-check" title="2. Database migration verification" sub="Staging Postgres 16" badge="PASS" tone="ok" focus="db">
+  <p>Applied migration <code>20261214_add_idx</code>; verify the row count before cutover:</p>
+  <pre><code>SELECT count(*) FROM orders WHERE migrated_at IS NOT NULL;</code></pre>
+  <div class="ib-table-wrap">
+    <table>
+      <thead><tr><th>Table</th><th>Rows</th><th>Duration</th></tr></thead>
+      <tbody><tr><td>orders</td><td>1,420,880</td><td>1.8 s</td></tr></tbody>
+    </table>
+  </div>
+  <ib-figure title="Explain analyze plan" src="imgs/explain-plan.png" caption="Index-only scan replaced sequential scan." />
+</ib-section>
+```
+
+- `title` is required; `id` (duplicate ids emit a warning), `sub`, `badge`, `tone` (`neutral` default, `info`, `ok`, `warn`, `danger`), and `focus` are optional. Avoid setting `focus` on both an `<ib-section>` and a child with a different key, since dimming the section dims its descendants.
+- Supports plain HTML (`<p>`, `<ul>`, `<ol>`, `<pre><code>`, `<table>` / `.ib-table-wrap`) as well as nested `<ib-*>` components (`<ib-figure>`, `<ib-flow>`, `<ib-lanes>`, `<ib-details>`, `<ib-grid>`, etc.), compiled recursively.
+- Wrap tables in `<div class="ib-table-wrap">` for full-width alignment and horizontal scroll on narrow screens; `<pre><code>` blocks and direct `<table>` children also scroll inside their own box so 390px mobile views never overflow horizontally.
+
+## 10. `<ib-grid>` - two-column wrapper
 
 `<ib-grid>` (or `cols="2"`) places its children in two columns on desktop and stacks them on mobile. Any other `cols` value renders a plain vertical stack.
 
-## 9. `<ib-details>` - folded reference block
+## 11. `<ib-details>` - folded reference block
 
 ```html
 <ib-details summary="Commands and scope">
@@ -182,6 +226,6 @@ Lets the user filter candidates by category, mark choices directly on screen, an
 
 Escape literal `<` as `&lt;` inside the body.
 
-## 10. Page-specific CSS
+## 12. Page-specific CSS
 
 An optional `<style>` block inside `<ib-page>` is appended to the base kit. It must use `var(--*)` tokens only (no hex, `rgb(`, `hsl(`), no `vh` units and no external URLs.

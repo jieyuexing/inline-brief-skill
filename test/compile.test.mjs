@@ -1176,6 +1176,8 @@ test("a stray <ib-*> tag is reported once, on its own line, whatever block it si
     kpis: ["<ib-kpis>", '<ib-kpi label="a" value="1"></ib-kpi>', "<ib-bogus>x</ib-bogus>", "</ib-kpis>"],
     stepper: ['<ib-stepper title="s">', '<ib-stage title="a">x', "<ib-bogus>x</ib-bogus></ib-stage>", "</ib-stepper>"],
     picker: ['<ib-picker title="p" caption="c">', '<ib-option id="a" title="A"><p>x</p>', "<ib-bogus>x</ib-bogus></ib-option>", "</ib-picker>"],
+    figure: ['<ib-figure title="f">', "<ib-preview><svg viewBox=\"0 0 10 10\"></svg></ib-preview>", "<ib-bogus>x</ib-bogus></ib-figure>"],
+    section: ['<ib-section title="s">', "<p>x</p>", "<ib-bogus>x</ib-bogus>", "</ib-section>"],
   };
   for (const [name, lines] of Object.entries(cases)) {
     const src = ['<ib-page title="t">', '<ib-kpis><ib-kpi label="k" value="1"></ib-kpi></ib-kpis>', ...lines, "</ib-page>"].join("\n");
@@ -1477,4 +1479,274 @@ test("kit runtime: review mode localizes to English and falls back to a selected
   // Editing after the fallback is shown keeps it in sync.
   await pg.click(picker.querySelector('.ib-opt[data-opt-id="B"] [data-pick-act="drop"]'));
   assert.equal(fallback.value, "# Deck review\n\n## Revise (1)\n- A Slide 01\n  > Split into two slides\n  > Keep the diagram\n\n## Drop (1)\n- B Slide 02");
+});
+
+// --- <ib-figure> and <ib-section> (v0.7.0) ---------------------------------
+
+test("figure: local image inlining, data URI, <ib-preview> SVG, fit modes and pure-reading markup", () => {
+  const dir = tmpDir();
+  mkdirSync(join(dir, "shots"), { recursive: true });
+  const tinyPng = Buffer.from(
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=",
+    "base64"
+  );
+  writeFileSync(join(dir, "shots/pass.png"), tinyPng);
+
+  const src = `<ib-page title="Test Report" lang="zh-CN">
+  <ib-figure title="Smoke pass" sub="1440x900 dark" src="shots/pass.png" alt="Pass screen" caption="Zero console errors." focus="smoke" />
+  <ib-figure title="Pixel sprite" src="data:image/png;base64,AAAA" fit="pixel"></ib-figure>
+  <ib-figure title="Cover banner" src="shots/pass.png" fit="cover"></ib-figure>
+  <ib-figure title="Shard map" caption="Inline SVG sketch." focus="shards">
+    <ib-preview><svg viewBox="0 0 120 60"><rect width="120" height="60" fill="var(--secondary)" stroke="var(--border)" /></svg></ib-preview>
+  </ib-figure>
+</ib-page>`;
+
+  const res = compileSource(src, { baseDir: dir });
+  assert.deepEqual(res.errors, []);
+  assert.deepEqual(res.warnings, []);
+  assert.equal(res.stats.figures, 4);
+  assert.equal(res.stats.interactive, 0);
+  assert.match(res.html, /<figure class="ib-card ib-figure" data-focus="smoke">/);
+  assert.match(res.html, /<img class="ib-figure-img ib-fit-contain" src="data:image\/png;base64,iVBORw0KGgo/);
+  assert.match(res.html, /alt="Pass screen"/);
+  assert.match(res.html, /<img class="ib-figure-img ib-fit-pixel"/);
+  assert.match(res.html, /<img class="ib-figure-img ib-fit-cover"/);
+  assert.match(res.html, /<div class="ib-figure-preview"><svg viewBox="0 0 120 60">/);
+  assert.match(res.html, /<figcaption class="ib-caption">Zero console errors\.<\/figcaption>/);
+  // Pure reading: body has no approval buttons, note inputs, or picker dialog/zoom overlay
+  const bodyHtml = res.html.match(/<body>([\s\S]*?)<script>/)?.[1] || "";
+  assert.doesNotMatch(bodyHtml, /ib-pick-actions|ib-pick-note|ib-pick-zoom|ib-pick-dialog|<button|<input|<textarea/);
+});
+
+test("figure: rejects missing media, src + <ib-preview>, multiple/empty previews, invalid fit and unsafe paths", () => {
+  const dir = tmpDir();
+  const outside = tmpDir();
+  const tinyPng = Buffer.from(
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=",
+    "base64"
+  );
+  writeFileSync(join(outside, "secret.png"), tinyPng);
+  writeFileSync(join(dir, "note.txt"), "hi");
+  writeFileSync(join(dir, "huge.png"), Buffer.alloc(2 * 1024 * 1024 + 16));
+  symlinkSync(join(outside, "secret.png"), join(dir, "escape.png"));
+
+  const missingMedia = compileSource(page(`<ib-figure title="Empty" caption="No media"></ib-figure>`));
+  assert.ok(missingMedia.errors.some((e) => e.includes("<ib-figure>: requires either src or <ib-preview>")));
+
+  const bothMedia = compileSource(
+    page(`<ib-figure title="Both" src="data:image/png;base64,AAAA">
+      <ib-preview><svg viewBox="0 0 10 10"></svg></ib-preview>
+    </ib-figure>`)
+  );
+  assert.ok(bothMedia.errors.some((e) => e.includes("<ib-figure>: specify either src or <ib-preview>, not both")));
+
+  const badExtras = compileSource(
+    page(`<ib-figure title="Bad" fit="stretch">
+      <ib-preview></ib-preview>
+      <ib-preview><svg viewBox="0 0 10 10"></svg></ib-preview>
+      <ib-bar label="stray" value="1"></ib-bar>
+    </ib-figure>`)
+  );
+  assert.ok(badExtras.errors.some((e) => e.includes('<ib-figure>: unknown fit="stretch"')));
+  assert.ok(badExtras.errors.some((e) => e.includes("<ib-figure>: at most one <ib-preview> is allowed")));
+  assert.ok(badExtras.errors.some((e) => e.includes("<ib-figure>: <ib-preview> cannot be empty")));
+  assert.ok(badExtras.errors.some((e) => e.includes("<ib-figure>: unknown or misplaced <ib-bar>")));
+
+  const badPaths = compileSource(
+    page(`<ib-figure src="https://evil.example/a.png" />
+    <ib-figure src="../secret.png" />
+    <ib-figure src="/etc/hosts" />
+    <ib-figure src="escape.png" />
+    <ib-figure src="note.txt" />
+    <ib-figure src="missing.png" />
+    <ib-figure src="huge.png" />
+    <ib-figure src="data:text/plain,abc" />`),
+    { baseDir: dir }
+  );
+  assert.ok(badPaths.errors.some((e) => e.includes("external <ib-figure src> URL forbidden")));
+  assert.ok(badPaths.errors.some((e) => e.includes('<ib-figure>: src="../secret.png" cannot traverse above the source directory (".." forbidden)')));
+  assert.ok(badPaths.errors.some((e) => e.includes("<ib-figure>: src=\"/etc/hosts\" must be a relative path")));
+  assert.ok(badPaths.errors.some((e) => e.includes('<ib-figure>: local image "escape.png" resolves outside the source directory')));
+  assert.ok(badPaths.errors.some((e) => e.includes("<ib-figure>: unsupported local image extension")));
+  assert.ok(badPaths.errors.some((e) => e.includes('<ib-figure>: local image "missing.png" not found')));
+  assert.ok(badPaths.errors.some((e) => e.includes("<ib-figure>: local image \"huge.png\" is") && e.includes("max 2 MiB")));
+  assert.ok(badPaths.errors.some((e) => e.includes("<ib-figure>: src data URI must be an image")));
+});
+
+test("figure + picker share the total inlined image budget (1.5 MiB warn / 6 MiB error)", () => {
+  const dir = tmpDir();
+  const img900k = Buffer.alloc(900 * 1024, 0x41);
+  writeFileSync(join(dir, "a.png"), img900k);
+  writeFileSync(join(dir, "b.png"), img900k);
+
+  const warnRes = compileSource(
+    page(`<ib-figure title="F" src="a.png" />
+    <ib-picker>
+      <ib-option id="01" title="A" src="b.png">x</ib-option>
+      <ib-option id="02" title="B">y</ib-option>
+    </ib-picker>`),
+    { baseDir: dir }
+  );
+  assert.deepEqual(warnRes.errors, []);
+  assert.ok(warnRes.warnings.some((w) => w.includes("total inlined images") && w.includes("may slow inline preview")));
+
+  const img1800k = Buffer.alloc(1800 * 1024, 0x42);
+  for (const n of ["1", "2", "3", "4"]) writeFileSync(join(dir, `f${n}.png`), img1800k);
+  const errRes = compileSource(
+    page(`<ib-figure src="f1.png" />
+    <ib-figure src="f2.png" />
+    <ib-figure src="f3.png" />
+    <ib-figure src="f4.png" />`),
+    { baseDir: dir }
+  );
+  assert.ok(errRes.errors.some((e) => e.includes("exceed the 6 MiB page budget")));
+});
+
+test("section: compiles nested <ib-*> components, HTML tables/code and validates title/tone/strays", () => {
+  const dir = tmpDir();
+  const tinyPng = Buffer.from(
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=",
+    "base64"
+  );
+  writeFileSync(join(dir, "shot.png"), tinyPng);
+
+  const src = `<ib-page title="Handoff Report" lang="en">
+  <ib-section id="sec-1" title="1. Migration checks" sub="Postgres 16" badge="PASS" tone="ok" focus="db">
+    <p>Run the verification query <span class="ib-ref" data-focus="shot">see capture</span>:</p>
+    <pre><code>SELECT count(*) FROM orders WHERE status = 'ok';</code></pre>
+    <div class="ib-table-wrap">
+      <table><thead><tr><th>Check</th><th>Result</th></tr></thead><tbody><tr><td>Row count</td><td>1,420</td></tr></tbody></table>
+    </div>
+    <ib-figure title="Query plan" src="shot.png" caption="Index-only scan used." focus="shot" />
+    <ib-flow title="Write flow" caption="Commits after WAL sync.">
+      <ib-node id="app" col="1" row="1">App</ib-node>
+      <ib-node id="pg" col="2" row="1" tone="ok" focus="db">Postgres</ib-node>
+      <ib-edge from="app" to="pg" label="writes" tone="ok"></ib-edge>
+    </ib-flow>
+    <ib-lanes title="Before vs After" caption="Zero downtime cutover.">
+      <ib-lane name="After" tone="ok">
+        <ib-step kind="gate" note="verified">Cutover</ib-step>
+      </ib-lane>
+    </ib-lanes>
+    <ib-details summary="Raw log">
+      <pre><code>applied 1 migration in 1.2s</code></pre>
+    </ib-details>
+  </ib-section>
+</ib-page>`;
+
+  const res = compileSource(src, { baseDir: dir });
+  assert.deepEqual(res.errors, []);
+  assert.deepEqual(res.warnings, []);
+  assert.equal(res.stats.figures, 3);
+  assert.match(res.html, /<section id="sec-1" class="ib-section ib-section-ok" data-focus="db">/);
+  assert.match(res.html, /<h2 class="ib-section-title">1\. Migration checks<\/h2>/);
+  assert.match(res.html, /<span class="ib-section-badge ib-badge-ok">PASS<\/span>/);
+  assert.match(res.html, /<div class="ib-section-sub">Postgres 16<\/div>/);
+  assert.match(res.html, /<figure class="ib-card ib-figure" data-focus="shot">/);
+  assert.match(res.html, /ib-flow-svg/);
+  assert.match(res.html, /class="ib-lanes"/);
+  assert.match(res.html, /<details class="ib-fold">/);
+
+  // Nested <ib-section> and <ib-grid>
+  const nestedRes = compileSource(
+    page(`<ib-section title="Outer">
+      <ib-grid cols="2">
+        <ib-kpis><ib-kpi label="A" value="1" /></ib-kpis>
+        <ib-figure title="Inner" src="data:image/png;base64,AAAA" />
+      </ib-grid>
+      <ib-section title="Inner section" tone="info">
+        <p>Sub-topic</p>
+      </ib-section>
+    </ib-section>`)
+  );
+  assert.deepEqual(nestedRes.errors, []);
+  assert.match(nestedRes.html, /<div class="ib-grid-2">/);
+  assert.match(nestedRes.html, /<h2 class="ib-section-title">Inner section<\/h2>/);
+
+  // Errors: missing title, invalid tone, and exact line number of stray inside section after valid <ib-kpis>
+  const badSec = compileSource(`<ib-page title="Bad">
+  <ib-section tone="purple">
+    <ib-kpis><ib-kpi label="Ok" value="1" /></ib-kpis>
+    <ib-kpi label="Stray" value="2" />
+    <ib-bogus>nope</ib-bogus>
+  </ib-section>
+</ib-page>`);
+  assert.ok(badSec.errors.includes("line 2 <ib-section>: missing required title attribute"), badSec.errors.join("\n"));
+  assert.ok(badSec.errors.some((e) => e.includes('line 2 <ib-section>: unknown tone="purple"')));
+  assert.ok(badSec.errors.some((e) => e.startsWith("line 4:") && e.includes("<ib-kpi>")));
+  assert.ok(!badSec.errors.some((e) => e.startsWith("line 3:")), "valid <ib-kpi> inside <ib-kpis> must not be blamed");
+  assert.ok(badSec.errors.some((e) => e.startsWith("line 5:") && e.includes("<ib-bogus>")));
+});
+
+test("standalone mode: compiles <ib-section> + <ib-figure> cleanly without contract violations", () => {
+  const res = compileSource(
+    `<ib-page title="Standalone Test Report" lang="zh-CN">
+      <ib-section title="1. 验证结果" badge="PASS" tone="ok">
+        <p>确认无误后进入下一阶段。</p>
+        <ib-figure title="截图" src="data:image/png;base64,AAAA" caption="界面正常。"></ib-figure>
+      </ib-section>
+    </ib-page>`,
+    { standalone: true, theme: "auto" }
+  );
+  assert.deepEqual(res.errors, []);
+  assert.deepEqual(res.warnings, []);
+  assert.match(res.html, /class="ib-standalone-shell"/);
+  assert.match(res.html, /class="ib-section ib-section-ok"/);
+  assert.match(res.html, /class="ib-card ib-figure"/);
+  assert.doesNotMatch(res.html, /https?:\/\//i);
+  assert.doesNotMatch(res.html, /\b\d+(?:d|s|l)?vh\b/i);
+});
+
+test("regression: nested blocks inside <ib-details> and <ib-stage> expand cleanly", () => {
+  const res = compileSource(
+    page(`<ib-details summary="Nested KPIs">
+      <ib-kpis><ib-kpi label="Inside details" value="42" /></ib-kpis>
+      <ib-details summary="Inner details">
+        <ib-figure title="Inner fig" src="data:image/png;base64,AAAA" />
+      </ib-details>
+    </ib-details>
+    <ib-stepper title="Steps">
+      <ib-stage title="Step 1">
+        <ib-kpis><ib-kpi label="Inside stage" value="7" /></ib-kpis>
+      </ib-stage>
+    </ib-stepper>`)
+  );
+  assert.deepEqual(res.errors, []);
+  assert.match(res.html, /Inside details/);
+  assert.match(res.html, /Inner fig/);
+  assert.match(res.html, /Inside stage/);
+  assert.doesNotMatch(res.html, /<ib-kpis|<ib-figure|<ib-details/);
+});
+
+test("regression: HTML comments containing <ib-*> tags do not trigger stray errors", () => {
+  const res = compileSource(
+    page(`<!-- <ib-kpis><ib-kpi label="Old" value="1" /></ib-kpis> -->
+    <ib-section title="Active">
+      <!-- </ib-section> -->
+      <p>Body</p>
+    </ib-section>`)
+  );
+  assert.deepEqual(res.errors, []);
+  assert.match(res.html, /<h2 class="ib-section-title">Active<\/h2>/);
+});
+
+test("regression: prefix-misspelled tags, stray figure content, and duplicate section ids are caught", () => {
+  const badPrefix = compileSource(
+    page(`<ib-section-x title="Nope"><p>hi</p></ib-section-x>
+    <ib-figure-x src="data:image/png;base64,AAAA" />`)
+  );
+  assert.ok(badPrefix.errors.some((e) => e.includes("<ib-section-x>")), badPrefix.errors.join("\n"));
+  assert.ok(badPrefix.errors.some((e) => e.includes("<ib-figure-x>")), badPrefix.errors.join("\n"));
+
+  const strayFig = compileSource(
+    page(`<ib-figure src="data:image/png;base64,AAAA"><p>lost text</p></ib-figure>`)
+  );
+  assert.ok(strayFig.errors.some((e) => e.includes("unexpected content outside <ib-preview>")), strayFig.errors.join("\n"));
+
+  const dupSec = compileSource(
+    page(`<ib-section id="same" title="One"><p>1</p></ib-section>
+    <ib-section id="same" title="Two"><p>2</p></ib-section>`)
+  );
+  assert.deepEqual(dupSec.errors, []);
+  assert.ok(dupSec.warnings.some((w) => w.includes('duplicate id="same"')), dupSec.warnings.join("\n"));
 });

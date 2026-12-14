@@ -103,6 +103,8 @@ mkdir -p .agents/skills && cp -R inline-brief-skill/skills/inline-brief .agents/
 | `<ib-lanes>` / `<ib-lane>` / `<ib-step>` | 顺序泳道，步骤类型 `action`、`gate`、`break` |
 | `<ib-stepper>` / `<ib-stage>` | 分步播放器，按 `focus` 键联动高亮 |
 | `<ib-picker>` / `<ib-option>` / `<ib-preview>` | 可视化筛选与逐项批量审批面板（`triage` / `multi` / `single` / `review`：通过/需改/删掉三态、多行批注、可选全局总评、结构化 Markdown 审批单复制；`arena`：盲选成对比较，只标 A / B，快捷键判定、原因标签、各做法胜率与原始投票 JSON），自动分组过滤、点击放大左右对比、带总体积预算的本地图片内联、沙箱纯文本兜底 |
+| `<ib-figure>` | 通栏纯阅读大图组件（支持本地图片编译期内联或 `<ib-preview>` 内联 SVG，无按钮/输入框，兼容原生大图查看） |
+| `<ib-section>` | 面向长文通读的专题纵向分节容器（`title` 必填、可选 `id`/`sub`/`badge`/`tone`，支持嵌套 `<ib-*>` 与横向滚动表格/代码块） |
 | `<ib-grid>`、`<ib-details>` | 双栏容器、折叠参考块 |
 
 `<ib-trend>` 示例：

@@ -42,7 +42,7 @@ export function assembleRuntime(options) {
 }
 
 // Single version source for every install path (copied skill directories ship without package.json).
-export const VERSION = "0.6.0";
+export const VERSION = "0.7.0";
 const VALID_THEMES = new Set(["auto", "dark", "light"]);
 
 const TONE_STROKE = {
@@ -792,7 +792,7 @@ function renderStepper(attrs, body, offset, src, ctx, bodyOffset = offset) {
   const dataEls = stages
     .map(
       (st) =>
-        `<div class="ib-stage-data" hidden data-title="${escHtml(st.attrs.title || "")}" data-stage-focus="${escHtml(st.attrs.focus || "")}">${st.inner}</div>`
+        `<div class="ib-stage-data" hidden data-title="${escHtml(st.attrs.title || "")}" data-stage-focus="${escHtml(st.attrs.focus || "")}">${expandBlocks(st.inner, st.innerOffset, src, ctx)}</div>`
     )
     .join("\n");
 
@@ -818,21 +818,22 @@ function renderStepper(attrs, body, offset, src, ctx, bodyOffset = offset) {
   </div>`;
 }
 
-function renderDetails(attrs, body) {
+function renderDetails(attrs, body, offset, src, ctx, bodyOffset = offset) {
+  const compiledBody = expandBlocks(body, bodyOffset, src, ctx);
   return `<details class="ib-fold">
     <summary>${escHtml(attrs.summary || "Reference")}</summary>
-    <div class="ib-fold-body">${body}</div>
+    <div class="ib-fold-body">${compiledBody}</div>
   </details>`;
 }
 
-function resolvePickerImageSrc(rawSrc, line, ctx) {
+function resolveLocalImageSrc(rawSrc, line, ctx, tagLabel = "<ib-option>") {
   const val = String(rawSrc || "").trim();
   if (!val) return "";
   // External URLs are already reported by Gate 3.
   if (isExternalUrl(val)) return "";
   if (/^data:/i.test(val)) {
     if (!/^data:image\/[a-z0-9.+-]+(?:;charset=[^;,]+)?(?:;base64)?,/i.test(val)) {
-      ctx.errors.push(`line ${line} <ib-option>: src data URI must be an image (data:image/...)`);
+      ctx.errors.push(`line ${line} ${tagLabel}: src data URI must be an image (data:image/...)`);
       return "";
     }
     const comma = val.indexOf(",");
@@ -842,22 +843,22 @@ function resolvePickerImageSrc(rawSrc, line, ctx) {
     return val;
   }
   if (!ctx.baseDir) {
-    ctx.errors.push(`line ${line} <ib-option>: relative src="${val}" requires a file baseDir (pass a file path or use a data:image/... URI)`);
+    ctx.errors.push(`line ${line} ${tagLabel}: relative src="${val}" requires a file baseDir (pass a file path or use a data:image/... URI)`);
     return "";
   }
   if (val.startsWith("/") || val.startsWith("\\") || /^[a-zA-Z]:/.test(val)) {
-    ctx.errors.push(`line ${line} <ib-option>: src="${val}" must be a relative path inside the source directory (no absolute paths)`);
+    ctx.errors.push(`line ${line} ${tagLabel}: src="${val}" must be a relative path inside the source directory (no absolute paths)`);
     return "";
   }
   const normalizedParts = val.replace(/\\/g, "/").split("/");
   if (normalizedParts.some((p) => p === "..")) {
-    ctx.errors.push(`line ${line} <ib-option>: src="${val}" cannot traverse above the source directory (".." forbidden)`);
+    ctx.errors.push(`line ${line} ${tagLabel}: src="${val}" cannot traverse above the source directory (".." forbidden)`);
     return "";
   }
   const ext = extname(val).toLowerCase();
   const mime = LOCAL_IMAGE_MIMES[ext];
   if (!mime) {
-    ctx.errors.push(`line ${line} <ib-option>: unsupported local image extension "${ext || "(none)"}" in src="${val}" (allowed: .png, .jpg, .jpeg, .webp, .gif; for SVG use <ib-preview>)`);
+    ctx.errors.push(`line ${line} ${tagLabel}: unsupported local image extension "${ext || "(none)"}" in src="${val}" (allowed: .png, .jpg, .jpeg, .webp, .gif; for SVG use <ib-preview>)`);
     return "";
   }
   let baseReal;
@@ -866,32 +867,129 @@ function resolvePickerImageSrc(rawSrc, line, ctx) {
     baseReal = realpathSync(ctx.baseDir);
     fileReal = realpathSync(resolve(baseReal, val));
   } catch {
-    ctx.errors.push(`line ${line} <ib-option>: local image "${val}" not found relative to source directory`);
+    ctx.errors.push(`line ${line} ${tagLabel}: local image "${val}" not found relative to source directory`);
     return "";
   }
   const prefix = baseReal.endsWith(sep) ? baseReal : baseReal + sep;
   if (!fileReal.startsWith(prefix)) {
-    ctx.errors.push(`line ${line} <ib-option>: local image "${val}" resolves outside the source directory`);
+    ctx.errors.push(`line ${line} ${tagLabel}: local image "${val}" resolves outside the source directory`);
     return "";
   }
   let st;
   try {
     st = statSync(fileReal);
   } catch {
-    ctx.errors.push(`line ${line} <ib-option>: cannot stat local image "${val}"`);
+    ctx.errors.push(`line ${line} ${tagLabel}: cannot stat local image "${val}"`);
     return "";
   }
   if (!st.isFile()) {
-    ctx.errors.push(`line ${line} <ib-option>: src="${val}" is not a regular file`);
+    ctx.errors.push(`line ${line} ${tagLabel}: src="${val}" is not a regular file`);
     return "";
   }
   if (st.size > MAX_LOCAL_IMAGE_BYTES) {
-    ctx.errors.push(`line ${line} <ib-option>: local image "${val}" is ${(st.size / (1024 * 1024)).toFixed(2)} MiB (max 2 MiB; resize or compress before inlining)`);
+    ctx.errors.push(`line ${line} ${tagLabel}: local image "${val}" is ${(st.size / (1024 * 1024)).toFixed(2)} MiB (max 2 MiB; resize or compress before inlining)`);
     return "";
   }
   ctx.inlinedImageBytes += st.size;
   const b64 = readFileSync(fileReal).toString("base64");
   return `data:${mime};base64,${b64}`;
+}
+
+function renderFigure(attrs, body, offset, src, ctx, bodyOffset = offset) {
+  const figLine = lineAt(src, offset);
+  let fit = attrs.fit === undefined ? "contain" : attrs.fit;
+  if (!VALID_PICK_FITS.has(fit)) {
+    ctx.errors.push(`line ${figLine} <ib-figure>: unknown fit="${fit}" (expected contain, cover, pixel)`);
+    fit = "contain";
+  }
+
+  const previewRe = new RegExp(`<ib-preview(?=[\\s/>])${ATTR_SRC}>([\\s\\S]*?)<\\/ib-preview>`, "g");
+  const previews = [];
+  const leftover = (body || "").replace(previewRe, (full, _rawAttrs, previewBody) => {
+    previews.push(previewBody.trim());
+    return maskKeepNewlines(full);
+  });
+  const maskedLeftover = stripHtmlComments(leftover);
+  const firstNonWs = maskedLeftover.search(/\S/);
+  if (firstNonWs !== -1 && !/<\/?ib-[a-z0-9-]+/i.test(maskedLeftover)) {
+    const strayLine = lineAt(src, bodyOffset + firstNonWs);
+    ctx.errors.push(`line ${strayLine} <ib-figure>: unexpected content outside <ib-preview> (use title, sub, caption, or <ib-preview>)`);
+  }
+
+  const rawSrc = (attrs.src || "").trim();
+  const hasSrcAttr = attrs.src !== undefined;
+  if (previews.length > 1) {
+    ctx.errors.push(`line ${figLine} <ib-figure>: at most one <ib-preview> is allowed`);
+  }
+  if ((rawSrc || hasSrcAttr) && previews.length > 0) {
+    ctx.errors.push(`line ${figLine} <ib-figure>: specify either src or <ib-preview>, not both`);
+  }
+  if (!rawSrc && previews.length === 0) {
+    ctx.errors.push(`line ${figLine} <ib-figure>: requires either src or <ib-preview>`);
+  }
+  if (previews.length > 0 && !previews[0]) {
+    ctx.errors.push(`line ${figLine} <ib-figure>: <ib-preview> cannot be empty`);
+  }
+
+  const resolvedSrc = rawSrc ? resolveLocalImageSrc(attrs.src, figLine, ctx, "<ib-figure>") : "";
+  ctx.stats.figures += 1;
+
+  const hasHead = Boolean(attrs.title || attrs.sub);
+  const headerHtml = hasHead
+    ? `<div class="ib-figure-head">
+      ${attrs.title ? `<div class="ib-title">${escHtml(attrs.title)}</div>` : ""}
+      ${attrs.sub ? `<div class="ib-note">${escHtml(attrs.sub)}</div>` : ""}
+    </div>`
+    : "";
+  const altText = attrs.alt !== undefined ? attrs.alt : attrs.title || "";
+  const fitCls = fit === "pixel" ? " ib-fit-pixel" : fit === "cover" ? " ib-fit-cover" : " ib-fit-contain";
+  const mediaHtml = resolvedSrc
+    ? `<img class="ib-figure-img${fitCls}" src="${escHtml(resolvedSrc)}" alt="${escHtml(altText)}" />`
+    : previews[0]
+      ? `<div class="ib-figure-preview">${previews[0]}</div>`
+      : "";
+  const capHtml = attrs.caption ? `<figcaption class="ib-caption">${escHtml(attrs.caption)}</figcaption>` : "";
+  return `<figure class="ib-card ib-figure"${focusAttr(attrs.focus)}>
+    ${headerHtml}
+    <div class="ib-figure-media">${mediaHtml}</div>
+    ${capHtml}
+  </figure>`;
+}
+
+function renderSection(attrs, body, offset, src, ctx, bodyOffset = offset) {
+  const secLine = lineAt(src, offset);
+  const title = (attrs.title || "").trim();
+  if (!title) {
+    ctx.errors.push(`line ${secLine} <ib-section>: missing required title attribute`);
+  }
+  const tone = validateTone(attrs.tone, secLine, "ib-section", ctx);
+  const id = (attrs.id || "").trim();
+  if (id) {
+    if (!ctx.sectionIds) ctx.sectionIds = new Set();
+    if (ctx.sectionIds.has(id)) {
+      ctx.warnings.push(`line ${secLine} <ib-section>: duplicate id="${id}"`);
+    } else {
+      ctx.sectionIds.add(id);
+    }
+  }
+  const idAttr = id ? ` id="${escHtml(id)}"` : "";
+  const toneCls = tone !== "neutral" ? ` ib-section-${escHtml(tone)}` : "";
+  const badgeToneCls = tone !== "neutral" ? ` ib-badge-${escHtml(tone)}` : "";
+  const badgeHtml = attrs.badge ? `<span class="ib-section-badge${badgeToneCls}">${escHtml(attrs.badge)}</span>` : "";
+  const subHtml = attrs.sub ? `<div class="ib-section-sub">${escHtml(attrs.sub)}</div>` : "";
+  const compiledBody = expandBlocks(body, bodyOffset, src, ctx);
+  return `<section${idAttr} class="ib-section${toneCls}"${focusAttr(attrs.focus)}>
+    <header class="ib-section-head">
+      <div class="ib-section-title-row">
+        <h2 class="ib-section-title">${escHtml(title)}</h2>
+        ${badgeHtml}
+      </div>
+      ${subHtml}
+    </header>
+    <div class="ib-section-body">
+      ${compiledBody.trim()}
+    </div>
+  </section>`;
 }
 
 function parsePickerOptions(options, ctx) {
@@ -937,7 +1035,7 @@ function parsePickerOptions(options, ctx) {
       ctx.errors.push(`line ${opt.line} <ib-option${id ? ` id="${id}"` : ""}>: specify either src or <ib-preview>, not both`);
     }
 
-    const resolvedSrc = opt.attrs.src ? resolvePickerImageSrc(opt.attrs.src, opt.line, ctx) : "";
+    const resolvedSrc = opt.attrs.src ? resolveLocalImageSrc(opt.attrs.src, opt.line, ctx, "<ib-option>") : "";
     return {
       ...opt,
       id,
@@ -1922,25 +2020,167 @@ function validateStrictContainers(inner, innerOffset, src, ctx) {
       }
     }
   }
+
+  const figRe = new RegExp(`<ib-figure\\b${ATTR_SRC}(?:\\/>|>([\\s\\S]*?)<\\/ib-figure>)`, "g");
+  let fm;
+  while ((fm = figRe.exec(inner)) !== null) {
+    if (fm[2] === undefined) continue;
+    const prefixLen = 1 + "ib-figure".length + (fm[1] || "").length + 1;
+    const bodyOffset = innerOffset + fm.index + prefixLen;
+    const previewRe = new RegExp(`<ib-preview\\b${ATTR_SRC}>([\\s\\S]*?)<\\/ib-preview>`, "g");
+    const figRest = fm[2].replace(previewRe, (pFull, pAttrs, pBody, pIdx) => {
+      const pOffset = bodyOffset + pIdx + 1 + "ib-preview".length + (pAttrs || "").length + 1;
+      for (const stray of (pBody || "").matchAll(/<\/?ib-[a-z0-9-]+/gi)) {
+        ctx.errors.push(`line ${lineAt(src, pOffset + stray.index)} <ib-preview>: unknown or misplaced ${stray[0]}> tag`);
+      }
+      return maskKeepNewlines(pFull);
+    });
+    for (const stray of figRest.matchAll(/<\/?ib-[a-z0-9-]+/gi)) {
+      ctx.errors.push(`line ${lineAt(src, bodyOffset + stray.index)} <ib-figure>: unknown or misplaced ${stray[0]}> tag`);
+    }
+  }
 }
 
-// Expanding blocks changes the text's length, so an offset in the expanded text no longer
-// points at the source. replaceTracked logs each replacement; mapToUnexpanded walks the log
-// back. When the output carries the block body verbatim (details, grid), offsets inside it map
-// to the same character of the source body; offsets in other generated text return the index
-// of the edit that produced it.
-function replaceTracked(text, tag, re, fn, edits) {
-  let delta = 0;
-  return text.replace(re, (...args) => {
-    const [full, , body = ""] = args;
-    const offset = args[args.length - 2];
-    const out = fn(...args);
-    const bodyOld = full.length - `</${tag}>`.length - body.length;
-    const bodyNew = body.trim() && out.split(body).length === 2 ? out.indexOf(body) : -1;
-    edits.push({ start: offset + delta, oldLen: full.length, newLen: out.length, bodyOld, bodyNew, bodyLen: body.length });
-    delta += out.length - full.length;
-    return out;
-  });
+const BLOCK_HANDLERS = {
+  "ib-kpis": renderKpis,
+  "ib-bars": renderBars,
+  "ib-flow": renderFlow,
+  "ib-lanes": renderLanes,
+  "ib-stepper": renderStepper,
+  "ib-trend": renderTrend,
+  "ib-picker": renderPicker,
+  "ib-figure": renderFigure,
+  "ib-details": renderDetails,
+};
+
+function findBalancedClose(text, tag, fromIdx) {
+  const re = new RegExp(`<!--[\\s\\S]*?-->|<(\\/?)(${tag})(?=[\\s/>])${ATTR_SRC}(\\/?)>`, "g");
+  re.lastIndex = fromIdx;
+  let depth = 1;
+  let m;
+  while ((m = re.exec(text)) !== null) {
+    if (m[2] === undefined) continue;
+    const isClose = m[1] === "/";
+    const isSelf = m[3] === "/";
+    if (isClose) {
+      depth -= 1;
+      if (depth === 0) {
+        return { bodyEnd: m.index, closeEnd: m.index + m[0].length };
+      }
+    } else if (!isSelf) {
+      depth += 1;
+    }
+  }
+  return null;
+}
+
+// Expand <ib-*> blocks at a single nesting level (recursing into <ib-section> and <ib-grid>),
+// then report any remaining unknown or misplaced <ib-*> tags with their exact source line.
+function expandBlocks(text, baseOffset, src, ctx) {
+  const unexpanded = text;
+  const edits = [];
+  const openRe = new RegExp(
+    `<!--[\\s\\S]*?-->|<(ib-(?:kpis|bars|flow|lanes|stepper|trend|picker|figure|details|section|grid))(?=[\\s/>])${ATTR_SRC}(\\/?)>`,
+    "g"
+  );
+  let out = "";
+  let cursor = 0;
+  let m;
+  while ((m = openRe.exec(text)) !== null) {
+    if (m[1] === undefined) continue;
+    const tag = m[1];
+    const rawAttrs = m[2] || "";
+    const isSelfClosing = m[3] === "/";
+    const blockStart = m.index;
+    const openEnd = m.index + m[0].length;
+
+    let body = "";
+    let bodyRelOffset = openEnd;
+    let blockEnd = openEnd;
+
+    if (isSelfClosing) {
+      if (tag !== "ib-figure") {
+        openRe.lastIndex = openEnd;
+        continue;
+      }
+    } else if (tag === "ib-section" || tag === "ib-grid" || tag === "ib-details") {
+      const close = findBalancedClose(text, tag, openEnd);
+      if (!close) {
+        openRe.lastIndex = openEnd;
+        continue;
+      }
+      body = text.slice(openEnd, close.bodyEnd);
+      blockEnd = close.closeEnd;
+    } else {
+      const closeRe = new RegExp(`<\\/${tag}>`, "g");
+      closeRe.lastIndex = openEnd;
+      const cm = closeRe.exec(text);
+      if (!cm) {
+        openRe.lastIndex = openEnd;
+        continue;
+      }
+      body = text.slice(openEnd, cm.index);
+      blockEnd = cm.index + cm[0].length;
+    }
+
+    out += text.slice(cursor, blockStart);
+    const outStart = out.length;
+    const attrs = parseAttrs(rawAttrs);
+    let rendered = "";
+    let handledByRecursion = false;
+    if (tag === "ib-section") {
+      rendered = renderSection(attrs, body, baseOffset + blockStart, src, ctx, baseOffset + bodyRelOffset);
+      handledByRecursion = true;
+    } else if (tag === "ib-grid") {
+      const cls = attrs.cols === "2" || !attrs.cols ? "ib-grid-2" : "ib-stack";
+      rendered = `<div class="${cls}">${expandBlocks(body, baseOffset + bodyRelOffset, src, ctx)}</div>`;
+      handledByRecursion = true;
+    } else if (tag === "ib-details" || tag === "ib-stepper") {
+      rendered = BLOCK_HANDLERS[tag](attrs, body, baseOffset + blockStart, src, ctx, baseOffset + bodyRelOffset);
+      handledByRecursion = true;
+    } else {
+      rendered = BLOCK_HANDLERS[tag](attrs, body, baseOffset + blockStart, src, ctx, baseOffset + bodyRelOffset);
+    }
+
+    const bodyOld = bodyRelOffset - blockStart;
+    const bodyNew = !handledByRecursion && body.trim() && rendered.split(body).length === 2 ? rendered.indexOf(body) : -1;
+    edits.push({
+      start: outStart,
+      oldLen: blockEnd - blockStart,
+      newLen: rendered.length,
+      bodyOld,
+      bodyNew,
+      bodyLen: body.length,
+      handledByRecursion,
+    });
+    out += rendered;
+    cursor = blockEnd;
+    openRe.lastIndex = blockEnd;
+  }
+  out += text.slice(cursor);
+
+  // A stray inside a block's generated output (a stage or option body) is found again in the
+  // source block by order of appearance. Containers and recursive wrappers already report their
+  // own strays, so a tag already reported on the same line is not reported twice.
+  const strayCount = new Map();
+  for (const stray of stripHtmlComments(out).matchAll(/<\/?ib-[a-z0-9-]+/gi)) {
+    let { at, block } = mapToUnexpanded(stray.index, edits);
+    if (block !== undefined) {
+      if (edits[block].handledByRecursion) continue;
+      const blockStart = mapToUnexpanded(edits[block].start, edits, block).at ?? 0;
+      const key = `${block}:${stray[0]}`;
+      const nth = strayCount.get(key) ?? 0;
+      strayCount.set(key, nth + 1);
+      at = blockStart - 1;
+      for (let i = 0; i <= nth && at !== -1; i++) at = unexpanded.indexOf(stray[0], at + 1);
+      if (at === -1) at = blockStart;
+    }
+    const line = lineAt(src, baseOffset + at);
+    if (ctx.errors.some((e) => e.startsWith(`line ${line} `) && e.includes(`${stray[0]}>`))) continue;
+    ctx.errors.push(`line ${line}: unknown or misplaced ${stray[0]}> tag`);
+  }
+
+  return out;
 }
 
 function mapToUnexpanded(index, edits, upto = edits.length) {
@@ -2029,64 +2269,7 @@ export function compileSource(rawSrc, options = {}) {
 
   lintSource(src, ctx);
   validateStrictContainers(inner, innerOffset, src, ctx);
-
-  // Expand top-level <ib-*> blocks
-  const blockHandlers = {
-    "ib-kpis": renderKpis,
-    "ib-bars": renderBars,
-    "ib-flow": renderFlow,
-    "ib-lanes": renderLanes,
-    "ib-stepper": renderStepper,
-    "ib-trend": renderTrend,
-    "ib-picker": renderPicker,
-    "ib-details": renderDetails,
-  };
-
-  // Positions come from the text before any block is expanded: expanding one block type
-  // changes the length of the text, so offsets measured afterwards point at the wrong line.
-  const unexpanded = inner;
-  const edits = [];
-  for (const [tag, fn] of Object.entries(blockHandlers)) {
-    const re = new RegExp(`<${tag}\\b${ATTR_SRC}>([\\s\\S]*?)<\\/${tag}>`, "g");
-    // offset: the block's opening tag (its own line); bodyOffset: the first character of its
-    // body, which child-tag line numbers are measured from.
-    const positions = Array.from(unexpanded.matchAll(re), (m) => ({
-      offset: innerOffset + m.index,
-      bodyOffset: innerOffset + m.index + tag.length + 2 + (m[1] || "").length,
-    }));
-    let seen = 0;
-    inner = replaceTracked(inner, tag, re, (full, rawAttrs, body) => {
-      const at = positions[seen++] ?? { offset: innerOffset, bodyOffset: innerOffset };
-      return fn(parseAttrs(rawAttrs || ""), body, at.offset, src, ctx, at.bodyOffset);
-    }, edits);
-  }
-
-  // Expand <ib-grid cols="2"> wrapper
-  inner = replaceTracked(inner, "ib-grid", new RegExp(`<ib-grid\\b${ATTR_SRC}>([\\s\\S]*?)<\\/ib-grid>`, "g"), (_, rawAttrs, body) => {
-    const attrs = parseAttrs(rawAttrs || "");
-    const cls = attrs.cols === "2" || !attrs.cols ? "ib-grid-2" : "ib-stack";
-    return `<div class="${cls}">${body}</div>`;
-  }, edits);
-
-  // A stray inside a block's generated output (a stage or option body) is found again in the
-  // source block by order of appearance. Containers already report their own strays, so a tag
-  // already reported on the same line is not reported twice.
-  const strayCount = new Map();
-  for (const stray of inner.matchAll(/<\/?ib-[a-z0-9-]+/gi)) {
-    let { at, block } = mapToUnexpanded(stray.index, edits);
-    if (block !== undefined) {
-      const blockStart = mapToUnexpanded(edits[block].start, edits, block).at ?? 0;
-      const key = `${block}:${stray[0]}`;
-      const nth = strayCount.get(key) ?? 0;
-      strayCount.set(key, nth + 1);
-      at = blockStart - 1;
-      for (let i = 0; i <= nth && at !== -1; i++) at = unexpanded.indexOf(stray[0], at + 1);
-      if (at === -1) at = blockStart;
-    }
-    const line = lineAt(src, innerOffset + at);
-    if (ctx.errors.some((e) => e.startsWith(`line ${line} `) && e.includes(`${stray[0]}>`))) continue;
-    ctx.errors.push(`line ${line}: unknown or misplaced ${stray[0]}> tag`);
-  }
+  inner = expandBlocks(inner, innerOffset, src, ctx);
 
   // Warn on dangling focus keys in <ib-stage> and .ib-ref
   const allFocusKeys = new Set();

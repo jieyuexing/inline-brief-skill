@@ -123,6 +123,8 @@ The repository also ships an [Agent Plugins 1.0](https://agent-plugins.org) `plu
 | `<ib-lanes>` / `<ib-lane>` / `<ib-step>` | sequential swimlanes with `action`, `gate`, `break` steps |
 | `<ib-stepper>` / `<ib-stage>` | step-through player that highlights elements by `focus` key |
 | `<ib-picker>` / `<ib-option>` / `<ib-preview>` | interactive visual confirmation & batch-review board (`triage` / `multi` / `single` / `review`: 3-state Approve/Revise/Drop, multi-line per-card notes, optional overall note, structured Markdown export; `arena`: blind A/B pair comparison with keyboard shortcuts, reason tags, win rates and a raw-votes JSON block), auto group filters, zoom & A/B compare dialog, budgeted local image inlining, copyable summary with plain-text fallback |
+| `<ib-figure>` | full-width pure-reading figure (local raster image inlining or `<ib-preview>` SVG, no approval buttons/inputs, lightbox-compatible) |
+| `<ib-section>` | clean vertical topic section for linear reading reports (`title`, optional `id`/`sub`/`badge`/`tone`, nested `<ib-*>` + auto-scrolling tables/code) |
 | `<ib-grid>`, `<ib-details>` | two-column wrapper, folded reference block |
 
 Full attribute reference: [`components.md`](skills/inline-brief/references/components.md).
