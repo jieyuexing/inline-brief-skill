@@ -200,6 +200,14 @@ test("unknown or misplaced <ib-*> tags are rejected", () => {
   assert.ok(res.errors.some((e) => e.includes("unknown or misplaced <ib-kpi")));
 });
 
+test("a self-closing same-name tag inside a block does not hide the outer close", () => {
+  const res = compileSource(
+    page(`<ib-section title="A"><ib-section title="B" /><ib-kpis><ib-kpi label="a" value="1"></ib-kpi></ib-kpis></ib-section>`),
+  );
+  assert.equal(res.errors.length, 1);
+  assert.ok(res.errors[0].includes("unknown or misplaced <ib-section"));
+});
+
 test("quoted attribute values may contain '>'", () => {
   const res = compileSource(page(`<ib-kpis><ib-kpi label="a" value="1" sub="> 7 d"></ib-kpi></ib-kpis>`));
   assert.deepEqual(res.errors, []);

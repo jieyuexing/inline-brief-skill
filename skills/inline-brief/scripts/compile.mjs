@@ -2061,7 +2061,7 @@ function findBalancedClose(text, tag, fromIdx) {
   while ((m = re.exec(text)) !== null) {
     if (m[2] === undefined) continue;
     const isClose = m[1] === "/";
-    const isSelf = m[3] === "/";
+    const isSelf = m[4] === "/";
     if (isClose) {
       depth -= 1;
       if (depth === 0) {
